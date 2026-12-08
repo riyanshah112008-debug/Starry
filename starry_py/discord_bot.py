@@ -16,6 +16,7 @@ def create_bot(settings: Settings) -> commands.Bot:
     """Create a least-privilege bot shell; feature extensions are added per migration slice."""
     intents = discord.Intents.default()
     intents.guilds = True
+    intents.guild_scheduled_events = True
     intents.members = settings.discord_members_intent
     intents.message_content = settings.discord_message_content_intent
 
