@@ -170,6 +170,10 @@ def _merge_known(default: Any, supplied: Any) -> Any:
         return merged
     if isinstance(default, list):
         return list(supplied) if isinstance(supplied, list) else deepcopy(default)
+    if default is None:
+        if supplied is None or isinstance(supplied, (str, bool, int, float, datetime, date)):
+            return deepcopy(supplied)
+        return None
     if supplied is None:
         return deepcopy(default)
     if isinstance(default, bool):
