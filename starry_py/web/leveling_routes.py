@@ -344,7 +344,9 @@ def create_leveling_router(settings: Settings) -> APIRouter:
                             JSONResponse(
                                 {
                                     "success": False,
-                                    "error": "Choose a valid text announcement channel from this server.",
+                                    "error": (
+                            "Choose a valid text announcement channel from this server."
+                        ),
                                 },
                                 status_code=400,
                             ),
@@ -356,7 +358,9 @@ def create_leveling_router(settings: Settings) -> APIRouter:
                             JSONResponse(
                                 {
                                     "success": False,
-                                    "error": "Choose a valid text announcement channel from this server.",
+                                    "error": (
+                            "Choose a valid text announcement channel from this server."
+                        ),
                                 },
                                 status_code=400,
                             ),
