@@ -158,7 +158,7 @@ def _client(
             }
         )
     )
-    client = TestClient(application)
+    client = TestClient(application, follow_redirects=False)
     client.__enter__()
     application.state.mongo = FakeMongo(
         spotify_oauth_states=states,
