@@ -51,6 +51,7 @@ def test_login_challenge_is_server_protected_and_not_cached(tmp_path: Path) -> N
     assert response.status_code == 200
     assert 'data-sitekey="public-site-key"' in response.text
     assert 'data-action="login"' in response.text
+    assert 'data-size="invisible"' in response.text
     assert response.headers["cache-control"] == "no-store, private"
     assert response.headers["content-security-policy"].startswith("default-src 'none'")
     assert "private-turnstile-secret" not in response.text
@@ -178,34 +179,7 @@ def test_turnstile_challenge_is_not_cacheable(tmp_path: Path) -> None:
 
 
 
-def test_client_ip_uses_forwarded_chain_only_when_render_proxy_is_trusted(
-    tmp_path: Path,
-) -> None:
-    forwarded_headers = [
-        (b"x-forwarded-for", b"198.51.100.12, 203.0.113.24"),
-    ]
-    scope = {
-        "type": "http",
-        "http_version": "1.1",
-        "method": "GET",
-        "scheme": "https",
-        "path": "/",
-        "raw_path": b"/",
-        "query_string": b"",
-        "headers": forwarded_headers,
-        "client": ("10.0.0.5", 12345),
-        "server": ("starry.example", 443),
-    }
-    request = Request(scope)
-
-    trusted = settings(tmp_path, RENDER="true")
-    untrusted = settings(tmp_path, RENDER="false")
-
-    assert _request_ip(request, trusted) == "203.0.113.24"
-    assert _request_ip(request, untrusted) == "10.0.0.5"
-
-
-def test_client_ip_ignores_malformed_forwarded_values(
+def test_client_ip_uses_cloudflare_connecting_ip_only_when_render_proxy_is_trusted(
     tmp_path: Path,
 ) -> None:
     request = Request(
@@ -217,13 +191,43 @@ def test_client_ip_ignores_malformed_forwarded_values(
             "path": "/",
             "raw_path": b"/",
             "query_string": b"",
-            "headers": [(b"x-forwarded-for", b"attacker-supplied-value")],
+            "headers": [
+                (b"x-forwarded-for", b"198.51.100.99, 203.0.113.24"),
+                (b"cf-connecting-ip", b"198.51.100.12"),
+            ],
+            "client": ("10.0.0.5", 12345),
+            "server": ("starry.example", 443),
+        }
+    )
+
+    trusted = settings(tmp_path, RENDER="true")
+    untrusted = settings(tmp_path, RENDER="false")
+
+    assert _request_ip(request, trusted) == "198.51.100.12"
+    assert _request_ip(request, untrusted) == "10.0.0.5"
+
+
+def test_client_ip_ignores_malformed_cloudflare_values(
+    tmp_path: Path,
+) -> None:
+    request = Request(
+        {
+            "type": "http",
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "https",
+            "path": "/",
+            "raw_path": b"/",
+            "query_string": b"",
+            "headers": [
+                (b"x-forwarded-for", b"attacker-supplied-value"),
+                (b"cf-connecting-ip", b"not-an-ip"),
+            ],
             "client": ("10.0.0.5", 12345),
             "server": ("starry.example", 443),
         }
     )
     assert _request_ip(request, settings(tmp_path, RENDER="true")) == "10.0.0.5"
-
 
 
 def test_discord_callback_redirect_must_match_canonical_public_origin(
