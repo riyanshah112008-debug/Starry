@@ -920,7 +920,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
             if not isinstance(channel, (discord.VoiceChannel, discord.StageChannel)):
                 return _no_store(
                     JSONResponse(
-                        {"success": False, "error": "Choose a valid voice channel from this server."},
+                        {
+                            "success": False,
+                            "error": "Choose a valid voice channel from this server.",
+                        },
                         status_code=400,
                     ),
                     private=True,
