@@ -48,6 +48,9 @@ class MongooseCollectionNames:
     welcome_settings: str = "welcomesettings"
     server_settings: str = "serversettings"
     premium_guilds: str = "premiumguilds"
+    level_settings: str = "levelsettings"
+    level_users: str = "levelusers"
+    users: str = "users"
 
 
 def database_name_from_uri(uri: str) -> str | None:
@@ -185,6 +188,18 @@ class MongoRuntime:
     @property
     def premium_guilds(self) -> Any:
         return self.collection(self.collection_names.premium_guilds)
+
+    @property
+    def level_settings(self) -> Any:
+        return self.collection(self.collection_names.level_settings)
+
+    @property
+    def level_users(self) -> Any:
+        return self.collection(self.collection_names.level_users)
+
+    @property
+    def users(self) -> Any:
+        return self.collection(self.collection_names.users)
 
     async def close(self) -> None:
         if not self._closed:
