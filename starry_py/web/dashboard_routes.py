@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 from typing import Any
 
@@ -31,6 +31,7 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
     router = APIRouter()
 
     welcome_limiter = FixedWindowRateLimiter(30, 60)
+    event_limiter = FixedWindowRateLimiter(30, 60)
     default_welcome_settings = {
         "channelId": "",
         "title": "✨ WELCOME TO {server} ✨",
@@ -641,6 +642,462 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                         "configured welcome card."
                     ),
                 }
+            ),
+            private=True,
+        )
+
+    @router.get("/api/guild/{guild_id}/events")
+    async def get_scheduled_events(guild_id: str, request: Request) -> JSONResponse:
+        if not _guild_id_is_valid(guild_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Invalid Discord server ID."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        try:
+            _, guild, error = await _authorized_guild(request, guild_id)
+        except Exception as exc:
+            logger.error("Scheduled event authorization failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not verify dashboard access."},
+                    status_code=503,
+                ),
+                private=True,
+            )
+        if error is not None:
+            return _no_store(error, private=True)
+
+        bot_member = getattr(guild, "me", None)
+        permissions = getattr(bot_member, "guild_permissions", None)
+        if not permissions or not getattr(permissions, "manage_events", False):
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Starry needs the Manage Events permission in this server.",
+                    },
+                    status_code=403,
+                ),
+                private=True,
+            )
+        try:
+            events = await guild.fetch_scheduled_events(with_counts=True)
+            events.sort(
+                key=lambda event: event.start_time or datetime.max.replace(tzinfo=UTC)
+            )
+            serialized = [
+                {
+                    "id": str(event.id),
+                    "name": event.name,
+                    "description": event.description or "",
+                    "start": event.start_time.isoformat() if event.start_time else None,
+                    "end": event.end_time.isoformat() if event.end_time else None,
+                    "status": getattr(event.status, "value", event.status),
+                    "entityType": getattr(event.entity_type, "value", event.entity_type),
+                    "location": getattr(event, "location", None),
+                    "channelId": (
+                        str(event.channel_id)
+                        if getattr(event, "channel_id", None)
+                        else None
+                    ),
+                    "userCount": getattr(event, "user_count", None),
+                    "url": getattr(event, "url", None),
+                }
+                for event in events
+            ]
+        except Exception as exc:
+            logger.error("Dashboard scheduled event fetch failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not load Discord scheduled events."},
+                    status_code=500,
+                ),
+                private=True,
+            )
+        return _no_store(
+            JSONResponse({"success": True, "events": serialized}),
+            private=True,
+        )
+
+    @router.post("/api/guild/{guild_id}/events")
+    async def create_scheduled_event(guild_id: str, request: Request) -> JSONResponse:
+        if not event_limiter.allow(f"events:{_request_ip(request, settings)}"):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Rate limit exceeded."},
+                    status_code=429,
+                ),
+                private=True,
+            )
+        if not _guild_id_is_valid(guild_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Invalid Discord server ID."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        try:
+            session, guild, error = await _authorized_guild(request, guild_id)
+        except Exception as exc:
+            logger.error("Scheduled event authorization failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not verify dashboard access."},
+                    status_code=503,
+                ),
+                private=True,
+            )
+        if error is not None:
+            return _no_store(error, private=True)
+
+        bot_member = getattr(guild, "me", None)
+        permissions = getattr(bot_member, "guild_permissions", None)
+        if not permissions or not getattr(permissions, "manage_events", False):
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Starry needs the Manage Events permission in this server.",
+                    },
+                    status_code=403,
+                ),
+                private=True,
+            )
+
+        declared_length = request.headers.get("content-length")
+        if declared_length:
+            try:
+                if int(declared_length) > 16_384:
+                    return _no_store(
+                        JSONResponse(
+                            {"success": False, "error": "Scheduled event payload is too large."},
+                            status_code=413,
+                        ),
+                        private=True,
+                    )
+            except ValueError:
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": "Invalid request length."},
+                        status_code=400,
+                    ),
+                    private=True,
+                )
+        raw_body = await request.body()
+        if len(raw_body) > 16_384:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Scheduled event payload is too large."},
+                    status_code=413,
+                ),
+                private=True,
+            )
+        try:
+            body = json.loads(raw_body) if raw_body else None
+        except (ValueError, UnicodeDecodeError):
+            body = None
+        if not isinstance(body, dict):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Scheduled event payload must be an object."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        name = body.get("name")
+        description = body.get("description", "")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Event name is required and must be 100 characters or fewer.",
+                    },
+                    status_code=400,
+                ),
+                private=True,
+            )
+        if not isinstance(description, str) or len(description) > 1000:
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Description must be 1,000 characters or fewer.",
+                    },
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        try:
+            start_raw = body.get("start")
+            end_raw = body.get("end")
+            if not isinstance(start_raw, str) or not isinstance(end_raw, str):
+                raise ValueError("Event start and end times are required.")
+            start = datetime.fromisoformat(start_raw.replace("Z", "+00:00"))
+            end = datetime.fromisoformat(end_raw.replace("Z", "+00:00"))
+            if start.tzinfo is None or end.tzinfo is None:
+                raise ValueError("Event start and end times must include a timezone.")
+            start = start.astimezone(UTC)
+            end = end.astimezone(UTC)
+        except (ValueError, OverflowError):
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Choose valid start and end times with a timezone.",
+                    },
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        now = datetime.now(UTC)
+        if start <= now or end <= start:
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Choose a future start time and an end time after the start.",
+                    },
+                    status_code=400,
+                ),
+                private=True,
+            )
+        if start > now + timedelta(days=365):
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Discord scheduled events can only be created up to one year ahead.",
+                    },
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        event_type = body.get("type", "external")
+        if event_type not in {"voice", "external"}:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Choose voice or external for the event type."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        create_options: dict[str, Any] = {
+            "name": name.strip(),
+            "description": description.strip() or None,
+            "start_time": start,
+            "end_time": end,
+            "privacy_level": discord.PrivacyLevel.guild_only,
+            "reason": "Created from the Starry dashboard",
+        }
+        if event_type == "voice":
+            channel_id = body.get("channelId")
+            if not isinstance(channel_id, str) or not _guild_id_is_valid(channel_id):
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": "Choose a valid voice channel from this server."},
+                        status_code=400,
+                    ),
+                    private=True,
+                )
+            channel = guild.get_channel(int(channel_id))
+            if not isinstance(channel, (discord.VoiceChannel, discord.StageChannel)):
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": "Choose a valid voice channel from this server."},
+                        status_code=400,
+                    ),
+                    private=True,
+                )
+            create_options["channel"] = channel
+        else:
+            location = body.get("location")
+            if not isinstance(location, str) or not 2 <= len(location.strip()) <= 100:
+                return _no_store(
+                    JSONResponse(
+                        {
+                            "success": False,
+                            "error": "External event location must be between 2 and 100 characters.",
+                        },
+                        status_code=400,
+                    ),
+                    private=True,
+                )
+            create_options["entity_type"] = discord.EntityType.external
+            create_options["location"] = location.strip()
+
+        try:
+            event = await guild.create_scheduled_event(**create_options)
+        except Exception as exc:
+            logger.error("Dashboard scheduled event create failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": (
+                            "Discord could not create this event. Check Starry's "
+                            "permissions and the event details."
+                        ),
+                    },
+                    status_code=502,
+                ),
+                private=True,
+            )
+
+        await AuditTrailService(
+            request.app.state.mongo.audit_events
+        ).record_audit_event(
+            {
+                "guildId": guild_id,
+                "actor": session.user,
+                "action": "events.create",
+                "targetType": "event",
+                "targetId": str(event.id),
+                "summary": f"Created scheduled event {name.strip()}",
+                "changes": {
+                    "name": name.strip(),
+                    "type": event_type,
+                    "start": start.isoformat(),
+                    "end": end.isoformat(),
+                },
+                "ip": _request_ip(request, settings),
+            }
+        )
+        return _no_store(
+            JSONResponse(
+                {
+                    "success": True,
+                    "message": "Discord scheduled event created.",
+                    "event": {
+                        "id": str(event.id),
+                        "name": event.name,
+                        "start": event.start_time.isoformat() if event.start_time else None,
+                        "end": event.end_time.isoformat() if event.end_time else None,
+                        "status": getattr(event.status, "value", event.status),
+                        "entityType": getattr(event.entity_type, "value", event.entity_type),
+                        "location": getattr(event, "location", None),
+                        "channelId": (
+                            str(event.channel_id)
+                            if getattr(event, "channel_id", None)
+                            else None
+                        ),
+                        "url": getattr(event, "url", None),
+                    },
+                },
+                status_code=201,
+            ),
+            private=True,
+        )
+
+    @router.delete("/api/guild/{guild_id}/events/{event_id}")
+    async def delete_scheduled_event(
+        guild_id: str,
+        event_id: str,
+        request: Request,
+    ) -> JSONResponse:
+        if not event_limiter.allow(f"events:{_request_ip(request, settings)}"):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Rate limit exceeded."},
+                    status_code=429,
+                ),
+                private=True,
+            )
+        if not _guild_id_is_valid(guild_id) or not _guild_id_is_valid(event_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Invalid Discord server or event ID."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        try:
+            _, guild, error = await _authorized_guild(request, guild_id)
+        except Exception as exc:
+            logger.error("Scheduled event authorization failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not verify dashboard access."},
+                    status_code=503,
+                ),
+                private=True,
+            )
+        if error is not None:
+            return _no_store(error, private=True)
+
+        bot_member = getattr(guild, "me", None)
+        permissions = getattr(bot_member, "guild_permissions", None)
+        if not permissions or not getattr(permissions, "manage_events", False):
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Starry needs the Manage Events permission in this server.",
+                    },
+                    status_code=403,
+                ),
+                private=True,
+            )
+
+        try:
+            event = await guild.fetch_scheduled_event(int(event_id))
+        except discord.NotFound:
+            event = None
+        except Exception as exc:
+            logger.error("Dashboard scheduled event fetch failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not load this scheduled event."},
+                    status_code=502,
+                ),
+                private=True,
+            )
+        if event is None or int(getattr(event.guild, "id", 0)) != guild.id:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Scheduled event not found in this server."},
+                    status_code=404,
+                ),
+                private=True,
+            )
+
+        try:
+            await event.delete(reason="Cancelled from the Starry dashboard")
+        except Exception as exc:
+            logger.error("Dashboard scheduled event delete failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not cancel this scheduled event."},
+                    status_code=502,
+                ),
+                private=True,
+            )
+
+        await AuditTrailService(
+            request.app.state.mongo.audit_events
+        ).record_audit_event(
+            {
+                "guildId": guild_id,
+                "actor": session.user if "session" in locals() else None,
+                "action": "events.delete",
+                "targetType": "event",
+                "targetId": event_id,
+                "summary": f"Cancelled scheduled event {event.name}",
+                "ip": _request_ip(request, settings),
+            }
+        )
+        return _no_store(
+            JSONResponse(
+                {"success": True, "message": "Scheduled event cancelled."}
             ),
             private=True,
         )
