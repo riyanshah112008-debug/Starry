@@ -238,6 +238,104 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
             private=True,
         )
 
+    @router.get("/api/guild/{guild_id}/commands")
+    async def get_command_catalog(guild_id: str, request: Request) -> JSONResponse:
+        if not _guild_id_is_valid(guild_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Invalid Discord server ID."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        _, _, error = await _authorized_guild(request, guild_id)
+        if error is not None:
+            return _no_store(error, private=True)
+
+        bot = request.app.state.bot
+        catalog: dict[str, dict[str, Any]] = {}
+        try:
+            for command in bot.tree.get_commands():
+                name = str(getattr(command, "qualified_name", None) or command.name)
+                description = str(
+                    getattr(command, "description", None)
+                    or "Starry Discord command"
+                )[:240]
+                category = str(
+                    getattr(command, "category", None) or "General"
+                )[:48]
+                item = {
+                    "name": name[:100],
+                    "description": description,
+                    "category": category,
+                    "usage": f"/{name}"[:180],
+                    "aliases": [],
+                }
+                catalog[name] = item
+
+            prefix_commands = getattr(bot, "prefix_commands", {})
+            values = (
+                prefix_commands.values()
+                if isinstance(prefix_commands, Mapping)
+                else ()
+            )
+            for command in values:
+                raw_name = (
+                    getattr(command, "name", None)
+                    or getattr(command, "command_name", None)
+                )
+                if not isinstance(raw_name, str) or not raw_name.strip():
+                    continue
+                name = raw_name.strip()
+                description = str(
+                    getattr(command, "description", None)
+                    or "Starry Discord command"
+                )[:240]
+                category = str(getattr(command, "category", None) or "General")[:48]
+                raw_aliases = getattr(command, "aliases", [])
+                aliases = (
+                    [str(alias)[:48] for alias in raw_aliases[:12]]
+                    if isinstance(raw_aliases, (list, tuple))
+                    else []
+                )
+                catalog.setdefault(
+                    name,
+                    {
+                        "name": name[:100],
+                        "description": description,
+                        "category": category,
+                        "usage": str(getattr(command, "usage", None) or f",{name}")[:180],
+                        "aliases": aliases,
+                    },
+                )
+            commands = sorted(
+                catalog.values(),
+                key=lambda item: (
+                    item["category"].casefold(),
+                    item["name"].casefold(),
+                ),
+            )
+        except Exception as exc:
+            logger.error("Dashboard command catalogue failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not load Starry command catalogue."},
+                    status_code=500,
+                ),
+                private=True,
+            )
+
+        return _no_store(
+            JSONResponse(
+                {
+                    "success": True,
+                    "count": len(commands),
+                    "commands": commands,
+                }
+            ),
+            private=True,
+        )
+
     @router.get("/api/guild/{guild_id}/audit")
     async def get_guild_audit_trail(
         guild_id: str,
