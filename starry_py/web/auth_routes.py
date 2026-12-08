@@ -217,7 +217,7 @@ def _challenge_page(settings: Settings, *, status_code: int, message: str = "") 
             "<p>Complete the security check before continuing to Discord sign-in.</p>"
             f"{safe_message}<form method=\"post\" action=\"/auth/login\">"
             f"<div class=\"cf-turnstile\" data-sitekey=\"{site_key}\" "
-            "data-action=\"login\" data-size=\"invisible\" data-theme=\"dark\"></div>"
+            "data-action=\"login\" data-theme=\"dark\"></div>"
             "<button class=\"button\" type=\"submit\">Continue with Discord</button>"
             "</form></main></body></html>"
         )
