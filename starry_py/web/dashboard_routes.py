@@ -322,7 +322,16 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                 private=True,
             )
         channel = guild.get_channel(int(channel_id))
-        if not isinstance(channel, discord.TextChannel) or channel.guild.id != guild.id:
+        text_channel_types = {
+            discord.ChannelType.text,
+            getattr(discord.ChannelType, "news", discord.ChannelType.text),
+        }
+        if (
+            channel is None
+            or getattr(channel, "type", None) not in text_channel_types
+            or getattr(getattr(channel, "guild", None), "id", None) != guild.id
+            or not callable(getattr(channel, "send", None))
+        ):
             return _no_store(
                 JSONResponse(
                     {"success": False, "error": "Choose a valid text channel from this server."},
@@ -419,7 +428,6 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
             updates[key] = value
 
         now = datetime.now(UTC)
-        updates["guildId"] = guild_id
         updates["updatedAt"] = now
         try:
             result = await request.app.state.mongo.welcome_settings.update_one(
