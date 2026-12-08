@@ -6,6 +6,7 @@ import logging
 import re
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
+from typing import Any
 
 import discord
 from fastapi import APIRouter, Query, Request
@@ -349,7 +350,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
         if not permissions or not permissions.send_messages or not permissions.embed_links:
             return _no_store(
                 JSONResponse(
-                    {"success": False, "error": "Starry needs Send Messages and Embed Links in that channel."},
+                    {
+                        "success": False,
+                        "error": "Starry needs Send Messages and Embed Links in that channel.",
+                    },
                     status_code=403,
                 ),
                 private=True,
@@ -369,7 +373,12 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
             if not isinstance(value, str) or len(value) > maximum:
                 return _no_store(
                     JSONResponse(
-                        {"success": False, "error": f"{key} must be text with at most {maximum} characters."},
+                        {
+                            "success": False,
+                            "error": (
+                                f"{key} must be text with at most {maximum} characters."
+                            ),
+                        },
                         status_code=400,
                     ),
                     private=True,
@@ -378,7 +387,12 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
 
         if "color" in body:
             value = body["color"]
-            if not isinstance(value, str) or not re.fullmatch(r"#(?:[0-9a-f]{3}|[0-9a-f]{6})", value.strip(), re.IGNORECASE):
+            valid_color = isinstance(value, str) and re.fullmatch(
+                r"#(?:[0-9a-f]{3}|[0-9a-f]{6})",
+                value.strip(),
+                re.IGNORECASE,
+            )
+            if not valid_color:
                 return _no_store(
                     JSONResponse(
                         {"success": False, "error": "Color must be a valid hex value."},
@@ -417,7 +431,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                 except ValueError:
                     return _no_store(
                         JSONResponse(
-                            {"success": False, "error": f"{key} must be a valid HTTP or HTTPS URL."},
+                            {
+                                "success": False,
+                                "error": f"{key} must be a valid HTTP or HTTPS URL.",
+                            },
                             status_code=400,
                         ),
                         private=True,
@@ -425,7 +442,12 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
             elif key == "thumbnail":
                 return _no_store(
                     JSONResponse(
-                        {"success": False, "error": "Thumbnail must be avatar or a valid HTTP or HTTPS URL."},
+                        {
+                            "success": False,
+                            "error": (
+                                "Thumbnail must be avatar or a valid HTTP or HTTPS URL."
+                            ),
+                        },
                         status_code=400,
                     ),
                     private=True,
@@ -482,7 +504,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                 {
                     "success": True,
                     "settings": payload,
-                    "message": "Welcome settings saved. New members will receive the configured welcome card.",
+                    "message": (
+                        "Welcome settings saved. New members will receive the "
+                        "configured welcome card."
+                    ),
                 }
             ),
             private=True,
