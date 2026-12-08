@@ -99,7 +99,30 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, '../public/index.html'));
 });
 
-app.get(['/health', '/ping'], (req, res) => res.status(200).json({ status: 'ok', uptime: process.uptime(), bot: client?.user?.tag || 'ready' }));
+// Readiness-aware health endpoint. Render restarts the container on a 503, so
+// a dead gateway or failed bootstrap is now self-healing instead of silently
+// reporting a healthy service. /ping keeps the same readiness semantics for
+// external uptime monitors; use /api/status for human-readable diagnostics.
+app.get(['/health', '/ping'], (req, res) => {
+    const { computeHealthState } = require('./utils/healthState');
+    const state = computeHealthState({
+        gatewayReady: Boolean(client && client.isReady()),
+        booting: Boolean(isBootingBot),
+        hasToken: Boolean(process.env.DISCORD_TOKEN || process.env.BOT_TOKEN || process.env.TOKEN),
+        lastError: lastBootstrapError || null,
+        uptimeMs: process.uptime() * 1000
+    });
+    const payload = {
+        status: state.status,
+        uptime: process.uptime(),
+        bot: client?.user?.tag || 'not_ready',
+        mongo: mongoose.connection?.readyState === 1 ? 'connected' : 'disconnected'
+    };
+    if (state.httpStatus !== 200 && lastBootstrapError) {
+        payload.lastError = lastBootstrapError;
+    }
+    return res.status(state.httpStatus).json(payload);
+});
 
 app.get('/api/status', (req, res) => {
     res.json({
