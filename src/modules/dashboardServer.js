@@ -24,7 +24,7 @@ const { engine: boosterEngine } = require('./boosterRoleEngine');
 const { TIER_CONFIG, getOrderStatus } = require('../utils/paymentHelper');
 const { canAccessPremiumOrder } = require('../utils/paymentOrderAccess');
 const config = require('../config');
-const { getDashboardOrigins, resolveSafeRedirectBase } = require('../utils/dashboardOrigins');
+const { getDashboardOrigins } = require('../utils/dashboardOrigins');
 const { isServerOrUserPremium } = require('../utils/premiumHelper');
 const { parseSpotifyUrl, resolveSpotifyUrl } = require('../utils/spotifyApi');
 const { rankAndFilterCanonicalTracks, scoreTrack } = require('../utils/musicManager');
@@ -373,13 +373,9 @@ function setupDashboardRoutes(app, client) {
         const host = req.get('host');
         const proto = req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
         const publicBase = (process.env.RENDER_EXTERNAL_URL || getPublicUrl() || `${proto}://${host}`).replace(/\/+$/, '');
-        // Return the user to the website origin. Defaults to the same host that
-        // served this callback, so the Render URL works as the frontend out of the box.
-        // Keep the Render service as the canonical site after OAuth. A stale FRONTEND_URL or
-        // PUBLIC_URL pointing at a temporary Base44 preview must never move the public site.
-        // Only allowlisted dashboard origins are ever used, so a spoofed Host header
-        // cannot turn the OAuth callback into an open redirect.
-        const frontendBase = resolveSafeRedirectBase(publicBase);
+        // Post-OAuth navigation uses relative redirects only: the website and this
+        // backend are the same Render origin, so a relative target can never become
+        // an open redirect regardless of the request's Host header.
         const cookiePart = (req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith('starry_oauth_state='));
         const cookieState = cookiePart ? cookiePart.slice('starry_oauth_state='.length) : '';
         const secureCookie = (req.secure || req.headers['x-forwarded-proto'] === 'https') ? '; Secure' : '';
@@ -387,7 +383,7 @@ function setupDashboardRoutes(app, client) {
         const validState = returnedState && cookieState &&
             returnedState.length === cookieState.length &&
             crypto.timingSafeEqual(Buffer.from(returnedState), Buffer.from(cookieState));
-        if (!validState) return res.redirect(`${frontendBase}/?error=oauth_state_invalid`);
+        if (!validState) return res.redirect('/?error=oauth_state_invalid');
 
         // The cookie/state pair alone is client-controlled. Require the
         // short-lived server grant issued only after Siteverify succeeds.
@@ -398,14 +394,14 @@ function setupDashboardRoutes(app, client) {
             });
         } catch (error) {
             console.error('Discord OAuth login grant lookup failed:', error);
-            return res.redirect(`${frontendBase}/?error=oauth_login_grant_unavailable`);
+            return res.redirect('/?error=oauth_login_grant_unavailable');
         }
         if (!loginGrantConsumed) {
-            return res.redirect(`${frontendBase}/?error=oauth_login_grant_invalid`);
+            return res.redirect('/?error=oauth_login_grant_invalid');
         }
 
-        if (req.query.error) return res.redirect(`${frontendBase}/?error=discord_authorization_denied`);
-        if (!code) return res.redirect(`${frontendBase}/?error=no_code`);
+        if (req.query.error) return res.redirect('/?error=discord_authorization_denied');
+        if (!code) return res.redirect('/?error=no_code');
 
         const clientId = process.env.CLIENT_ID || process.env.APPLICATION_ID || client.user?.id || '1513589513648345368';
         const clientSecret = process.env.CLIENT_SECRET || process.env.DISCORD_CLIENT_SECRET;
@@ -414,7 +410,7 @@ function setupDashboardRoutes(app, client) {
         try {
             if (!clientSecret) {
                 console.error('Discord OAuth client secret is not configured.');
-                return res.redirect(`${frontendBase}/?error=oauth_not_configured`);
+                return res.redirect('/?error=oauth_not_configured');
             }
 
             const tokenParams = new URLSearchParams({
@@ -432,7 +428,7 @@ function setupDashboardRoutes(app, client) {
             const tokenData = await tokenRes.json().catch(() => ({}));
             if (!tokenRes.ok || !tokenData.access_token) {
                 console.error('Discord OAuth token exchange failed:', tokenRes.status, tokenData.error || tokenData.message || 'unknown_error');
-                return res.redirect(`${frontendBase}/?error=token_failed`);
+                return res.redirect('/?error=token_failed');
             }
 
             const discordHeaders = { Authorization: `Bearer ${tokenData.access_token}`, Accept: 'application/json' };
@@ -446,11 +442,11 @@ function setupDashboardRoutes(app, client) {
             ]);
             if (!userRes.ok || !userData.id) {
                 console.error('Discord OAuth profile request failed:', userRes.status);
-                return res.redirect(`${frontendBase}/?error=profile_failed`);
+                return res.redirect('/?error=profile_failed');
             }
             if (!guildsRes.ok || !Array.isArray(userGuilds)) {
                 console.error('Discord OAuth guild request failed:', guildsRes.status);
-                return res.redirect(`${frontendBase}/?error=guilds_failed`);
+                return res.redirect('/?error=guilds_failed');
             }
 
             const sessionToken = crypto.randomBytes(32).toString('hex');
@@ -471,7 +467,7 @@ function setupDashboardRoutes(app, client) {
             // Persist before redirecting; never send a session that cannot be reloaded.
             if (mongoose.connection.readyState !== 1) {
                 console.error('Discord OAuth session storage is unavailable: MongoDB is not connected.');
-                return res.redirect(`${frontendBase}/?error=session_store_unavailable`);
+                return res.redirect('/?error=session_store_unavailable');
             }
             await OAuthSession.create({
                 tokenHash: hashSessionToken(sessionToken),
@@ -490,11 +486,14 @@ function setupDashboardRoutes(app, client) {
                 'Cache-Control': 'no-store',
                 'Referrer-Policy': 'no-referrer'
             });
-            return res.redirect(303, `${frontendBase}/dashboard.html`);
+            return res.redirect(303, '/dashboard.html');
         } catch (error) {
             console.error('Discord OAuth callback failed:', error);
             const storageUnavailable = mongoose.connection.readyState !== 1;
-            return res.redirect(`${frontendBase}/?error=${storageUnavailable ? 'session_store_unavailable' : 'session_store_failed'}`);
+            if (storageUnavailable) {
+                return res.redirect('/?error=session_store_unavailable');
+            }
+            return res.redirect('/?error=session_store_failed');
         }
     });
 
@@ -1940,12 +1939,10 @@ function setupDashboardRoutes(app, client) {
     // Spotify callback consumes an opaque, single-use state and resolves the
     // Discord owner from MongoDB. User IDs are never accepted from the browser.
     app.get('/api/spotify/callback', actionLimiter, async (req, res) => {
-        // Redirect failures back to an allowlisted dashboard origin only; never
-        // trust the request Host header for post-OAuth navigation.
-        const frontendBase = resolveSafeRedirectBase(process.env.RENDER_EXTERNAL_URL || getPublicUrl());
+        // Redirect failures use relative targets only (same Render origin as the website).
         const { code, state, error } = req.query;
         if (typeof state !== 'string' || !/^[a-f0-9]{64}$/.test(state)) {
-            return res.redirect(`${frontendBase}/?error=spotify_state_invalid`);
+            return res.redirect('/?error=spotify_state_invalid');
         }
 
         let stateRecord;
@@ -1956,10 +1953,10 @@ function setupDashboardRoutes(app, client) {
                 errorName: storageError?.name || 'Error',
                 errorCode: typeof storageError?.code === 'string' ? storageError.code.slice(0, 40) : undefined
             });
-            return res.redirect(`${frontendBase}/?error=spotify_state_store_unavailable`);
+            return res.redirect('/?error=spotify_state_store_unavailable');
         }
         if (!stateRecord) {
-            return res.redirect(`${frontendBase}/?error=spotify_state_expired`);
+            return res.redirect('/?error=spotify_state_expired');
         }
         res.set({
             'Cache-Control': 'no-store',
@@ -1976,7 +1973,7 @@ function setupDashboardRoutes(app, client) {
             );
         }
         if (typeof code !== 'string' || !code) {
-            return res.redirect(`${frontendBase}/?error=spotify_code_missing`);
+            return res.redirect('/?error=spotify_code_missing');
         }
 
         try {

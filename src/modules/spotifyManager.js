@@ -12,13 +12,16 @@ const { StarryAudioEngine } = require('../utils/nativeAudioEngine');
 const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID || '';
 const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET || '';
 
-const SPOTIFY_TOKEN_FIELDS = Object.freeze(new Set(['accessToken', 'refreshToken']));
-
 function readSpotifyToken(userDoc, tokenName) {
-    if (!SPOTIFY_TOKEN_FIELDS.has(tokenName)) return '';
-    const encrypted = userDoc?.[`${tokenName}Encrypted`];
-    if (encrypted) return decryptSpotifyToken(encrypted);
-    return typeof userDoc?.[tokenName] === 'string' ? userDoc[tokenName] : '';
+    if (tokenName === 'accessToken') {
+        if (userDoc?.accessTokenEncrypted) return decryptSpotifyToken(userDoc.accessTokenEncrypted);
+        return typeof userDoc?.accessToken === 'string' ? userDoc.accessToken : '';
+    }
+    if (tokenName === 'refreshToken') {
+        if (userDoc?.refreshTokenEncrypted) return decryptSpotifyToken(userDoc.refreshTokenEncrypted);
+        return typeof userDoc?.refreshToken === 'string' ? userDoc.refreshToken : '';
+    }
+    return '';
 }
 
 async function migrateLegacySpotifyTokens(userDoc) {

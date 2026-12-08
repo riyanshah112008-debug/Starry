@@ -68,9 +68,14 @@ test('OAuth login and callback build URLs from the same backend origin', () => {
         grepRepo(['-F', 'const redirectUri = process.env.DISCORD_REDIRECT_URI || `${publicBase}/auth/callback`;', '--', SERVER_JS]),
         'Login must derive the Discord redirect_uri from the same publicBase used by the callback.'
     );
+    assert.equal(
+        grepRepo(['-E', 'res\\.redirect\\([^)]*`', '--', SERVER_JS]),
+        '',
+        'Every res.redirect in dashboardServer.js must use a string literal target: relative same-origin redirects can never become open redirects.'
+    );
     assert.ok(
-        grepRepo(['-F', 'const frontendBase = resolveSafeRedirectBase(publicBase);', '--', SERVER_JS]),
-        'The Discord callback must always return to an allowlisted dashboard origin, never a Host-header-controlled or temporary preview origin.'
+        grepRepo(['-F', "res.redirect(303, '/dashboard.html')", '--', SERVER_JS]),
+        'The OAuth callback must land the user on the same-origin dashboard.'
     );
     assert.equal(
         grepRepo(['-F', "|| 'https://manager-bot-96c07.web.app'", '--', SERVER_JS]),
