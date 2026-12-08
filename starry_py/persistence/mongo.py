@@ -54,6 +54,7 @@ class MongooseCollectionNames:
     payment_orders: str = "paymentorders"
     user_spotify: str = "userspotifies"
     spotify_oauth_states: str = "spotifyoauthstates"
+    booster_roles: str = "boosterroles"
 
 
 def database_name_from_uri(uri: str) -> str | None:
@@ -215,6 +216,10 @@ class MongoRuntime:
     @property
     def spotify_oauth_states(self) -> Any:
         return self.collection(self.collection_names.spotify_oauth_states)
+
+    @property
+    def booster_roles(self) -> Any:
+        return self.collection(self.collection_names.booster_roles)
 
     async def close(self) -> None:
         if not self._closed:
