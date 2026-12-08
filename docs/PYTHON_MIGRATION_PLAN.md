@@ -109,7 +109,7 @@ The Python branch now contains a staged HTTP identity foundation and isolated re
 - **Policy parity:** Discord snowflake validation, reply mention suppression, premium audio bitrate caps, exact origin normalization, premium order owner/admin authorization, and executable command guard.
 - **Tests and CI:** separate Python lint, pytest, compile and staging Docker image checks; existing Node.js syntax and deterministic test workflow remains unchanged.
 
-The end-to-end Python OAuth test simulates Discord's authorization-code and refresh-token endpoints. It covers callback, one-time handoff exchange, authenticated user response, live guild refresh and filtering, rotated refresh-token persistence, replay rejection, and logout. This is a mock-backed integration test, not a live Discord login. The current CI run passed Python lint, all Python tests, Python compilation, staging Docker image build, Node.js syntax checks, and the existing deterministic regression suite.
+The invisible Turnstile mode is selected for the site key in Cloudflare's Turnstile dashboard; the server renders the widget and validates its token, but cannot change the Cloudflare-side widget mode. The end-to-end Python OAuth test simulates Discord's authorization-code and refresh-token endpoints. It covers callback, one-time handoff exchange, authenticated user response, live guild refresh and filtering, rotated refresh-token persistence, replay rejection, and logout. This is a mock-backed integration test, not a live Discord login. The current CI run passed Python lint, all Python tests, Python compilation, staging Docker image build, Node.js syntax checks, and the existing deterministic regression suite.
 
 ## Current migration state
 
