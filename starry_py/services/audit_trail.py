@@ -159,7 +159,12 @@ class AuditTrailService:
             options = event if isinstance(event, Mapping) else {}
             guild_id = options.get("guildId")
             action = options.get("action")
-            if not isinstance(guild_id, str) or not guild_id or not isinstance(action, str) or not action:
+            if (
+                not isinstance(guild_id, str)
+                or not guild_id
+                or not isinstance(action, str)
+                or not action
+            ):
                 return False
 
             actor = normalize_actor(options.get("actor"))
