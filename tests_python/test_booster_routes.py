@@ -106,7 +106,11 @@ class FakeBoosterCollection:
         update: dict[str, Any],
     ) -> Any:
         for row in self.rows:
-            if any(row.get(key) != value for key, value in query.items() if key not in {"sharedWith", "$expr"}):
+            if any(
+                row.get(key) != value
+                for key, value in query.items()
+                if key not in {"sharedWith", "$expr"}
+            ):
                 continue
             shared = row.setdefault("sharedWith", [])
             ne = query.get("sharedWith", {}).get("$ne")
@@ -129,8 +133,7 @@ class FakeBoosterCollection:
 
     def find(self, query: dict[str, Any]) -> FakeBoosterCursor:
         rows = [
-            row for row in self.rows
-            if all(row.get(key) == value for key, value in query.items())
+            row for row in self.rows if all(row.get(key) == value for key, value in query.items())
         ]
         return FakeBoosterCursor(rows)
 
@@ -359,8 +362,10 @@ def test_booster_dashboard_requires_booster_and_returns_role_summary(
         assert response.status_code == 200
         payload = response.json()
         assert payload["isBooster"] is True
-        assert payload["myRole"]["id"] == ROLE_ID
+        assert payload["myRole"]["roleId"] == ROLE_ID
         assert payload["myRole"]["sharedWith"] == [FRIEND_ID]
+        assert payload["myRole"]["existsInGuild"] is True
+        assert payload["myRole"]["hexColor"] == "#FF73FA"
         assert payload["roles"][0]["sharedCount"] == 1
         assert audit.rows == []
     finally:

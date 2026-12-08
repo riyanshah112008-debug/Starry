@@ -148,9 +148,7 @@ class BoosterRoleService:
         return True, premium_slots
 
     async def get_owned_role(self, guild_id: str, user_id: str) -> dict[str, Any] | None:
-        record = await self.mongo.booster_roles.find_one(
-            {"guildId": guild_id, "userId": user_id}
-        )
+        record = await self.mongo.booster_roles.find_one({"guildId": guild_id, "userId": user_id})
         return dict(record) if isinstance(record, Mapping) else None
 
 
@@ -163,38 +161,68 @@ def create_booster_router(settings: Settings) -> APIRouter:
         guild_id: str,
     ) -> tuple[Any, Any, Any, JSONResponse | None]:
         if not _is_snowflake(guild_id):
-            return None, None, None, JSONResponse(
-                {"success": False, "error": "Invalid Discord server ID."},
-                status_code=400,
+            return (
+                None,
+                None,
+                None,
+                JSONResponse(
+                    {"success": False, "error": "Invalid Discord server ID."},
+                    status_code=400,
+                ),
             )
         if not getattr(request.app.state, "mongo", None):
-            return None, None, None, JSONResponse(
-                {"success": False, "error": "Session service temporarily unavailable."},
-                status_code=503,
+            return (
+                None,
+                None,
+                None,
+                JSONResponse(
+                    {"success": False, "error": "Session service temporarily unavailable."},
+                    status_code=503,
+                ),
             )
         if getattr(request.app.state, "mongo_status", "disabled") != "connected":
-            return None, None, None, JSONResponse(
-                {"success": False, "error": "Session service temporarily unavailable."},
-                status_code=503,
+            return (
+                None,
+                None,
+                None,
+                JSONResponse(
+                    {"success": False, "error": "Session service temporarily unavailable."},
+                    status_code=503,
+                ),
             )
         token = _bearer_token(request)
         if not token:
-            return None, None, None, JSONResponse(
-                {"success": False, "error": "Discord login required."},
-                status_code=401,
+            return (
+                None,
+                None,
+                None,
+                JSONResponse(
+                    {"success": False, "error": "Discord login required."},
+                    status_code=401,
+                ),
             )
         try:
             session = await request.app.state.session_service.get_session(token)
         except Exception as exc:
             logger.error("Booster dashboard session lookup failed (%s)", type(exc).__name__)
-            return None, None, None, JSONResponse(
-                {"success": False, "error": "Could not verify dashboard access."},
-                status_code=503,
+            return (
+                None,
+                None,
+                None,
+                JSONResponse(
+                    {"success": False, "error": "Could not verify dashboard access."},
+                    status_code=503,
+                ),
             )
         if session is None:
-            return None, None, None, JSONResponse(
-                {"success": False, "error": "Discord login required."},
-                status_code=401,
+            return (
+                None,
+                None,
+                None,
+                JSONResponse(
+                    {"success": False, "error": "Discord login required."},
+                    status_code=401,
+                ),
             )
         raw_guild = next(
             (
@@ -205,25 +233,40 @@ def create_booster_router(settings: Settings) -> APIRouter:
             None,
         )
         if raw_guild is None:
-            return None, None, None, JSONResponse(
-                {"success": False, "error": "You are not a member of this server."},
-                status_code=403,
+            return (
+                None,
+                None,
+                None,
+                JSONResponse(
+                    {"success": False, "error": "You are not a member of this server."},
+                    status_code=403,
+                ),
             )
 
         bot = getattr(request.app.state, "bot", None)
         if bot is None or getattr(bot, "user", None) is None:
-            return None, None, None, JSONResponse(
-                {"success": False, "error": "Starry's Discord gateway is not ready."},
-                status_code=503,
+            return (
+                None,
+                None,
+                None,
+                JSONResponse(
+                    {"success": False, "error": "Starry's Discord gateway is not ready."},
+                    status_code=503,
+                ),
             )
         try:
             guild = bot.get_guild(int(guild_id))
         except (TypeError, ValueError, AttributeError):
             guild = None
         if guild is None:
-            return None, None, None, JSONResponse(
-                {"success": False, "error": "Starry is not available in this server."},
-                status_code=404,
+            return (
+                None,
+                None,
+                None,
+                JSONResponse(
+                    {"success": False, "error": "Starry is not available in this server."},
+                    status_code=404,
+                ),
             )
 
         try:
@@ -232,14 +275,24 @@ def create_booster_router(settings: Settings) -> APIRouter:
             member = None
         except Exception as exc:
             logger.error("Booster dashboard member lookup failed (%s)", type(exc).__name__)
-            return None, None, None, JSONResponse(
-                {"success": False, "error": "Could not load your Discord server membership."},
-                status_code=502,
+            return (
+                None,
+                None,
+                None,
+                JSONResponse(
+                    {"success": False, "error": "Could not load your Discord server membership."},
+                    status_code=502,
+                ),
             )
         if member is None:
-            return None, None, None, JSONResponse(
-                {"success": False, "error": "You are not a member of this server."},
-                status_code=403,
+            return (
+                None,
+                None,
+                None,
+                JSONResponse(
+                    {"success": False, "error": "You are not a member of this server."},
+                    status_code=403,
+                ),
             )
         return session, guild, member, None
 
@@ -255,9 +308,7 @@ def create_booster_router(settings: Settings) -> APIRouter:
         changes: Mapping[str, Any] | None = None,
     ) -> None:
         try:
-            await AuditTrailService(
-                request.app.state.mongo.audit_events
-            ).record_audit_event(
+            await AuditTrailService(request.app.state.mongo.audit_events).record_audit_event(
                 {
                     "guildId": guild_id,
                     "actor": actor,
@@ -298,16 +349,12 @@ def create_booster_router(settings: Settings) -> APIRouter:
                 my_role = {
                     **my_doc,
                     "hexColor": (
-                        f"#{role.colour.value:06X}"
-                        if role
-                        else my_doc.get("color", "#FF73FA")
+                        f"#{role.colour.value:06X}" if role else my_doc.get("color", "#FF73FA")
                     ),
                     "existsInGuild": role is not None,
                 }
             cursor = (
-                request.app.state.mongo.booster_roles.find(
-                    {"guildId": guild_id, "active": True}
-                )
+                request.app.state.mongo.booster_roles.find({"guildId": guild_id, "active": True})
                 .sort("createdAt", -1)
                 .limit(50)
             )
@@ -365,7 +412,9 @@ def create_booster_router(settings: Settings) -> APIRouter:
         raw_body = await request.body()
         if len(raw_body) > 8192:
             return _no_store(
-                JSONResponse({"success": False, "error": "Role payload is too large."}, status_code=413),
+                JSONResponse(
+                    {"success": False, "error": "Role payload is too large."}, status_code=413
+                ),
                 private=True,
             )
         try:
@@ -374,25 +423,36 @@ def create_booster_router(settings: Settings) -> APIRouter:
             body = None
         if not isinstance(body, dict) or set(body) - {"name", "color", "icon"}:
             return _no_store(
-                JSONResponse({"success": False, "error": "Invalid booster role payload."}, status_code=400),
+                JSONResponse(
+                    {"success": False, "error": "Invalid booster role payload."}, status_code=400
+                ),
                 private=True,
             )
         try:
-            if int(member.id) != int(guild.owner_id) and getattr(member, "premium_since", None) is None:
-                raise BoosterRequestError("Your server boost must be active to create a custom role.")
+            if (
+                int(member.id) != int(guild.owner_id)
+                and getattr(member, "premium_since", None) is None
+            ):
+                raise BoosterRequestError(
+                    "Your server boost must be active to create a custom role."
+                )
             service = BoosterRoleService(request.app.state.mongo, settings)
             settings_doc = await service.server_settings(guild_id)
             config = settings_doc.get("boosterRoleSystem")
             config = config if isinstance(config, Mapping) else {}
             if config.get("enabled") is False:
-                raise BoosterRequestError("The Custom Booster Role System is disabled in this server.")
+                raise BoosterRequestError(
+                    "The Custom Booster Role System is disabled in this server."
+                )
             if await service.get_owned_role(guild_id, str(member.id)):
                 raise BoosterRequestError("You already have a custom booster role.")
             bot_member = getattr(guild, "me", None)
             if bot_member is None:
                 bot_member = await guild.fetch_member(int(request.app.state.bot.user.id))
             if not bot_member.guild_permissions.manage_roles:
-                raise BoosterRequestError("Starry needs Manage Roles to create custom booster roles.")
+                raise BoosterRequestError(
+                    "Starry needs Manage Roles to create custom booster roles."
+                )
             name = body.get("name")
             if name is None:
                 name = f"{member.display_name}'s VIP"
@@ -437,7 +497,9 @@ def create_booster_router(settings: Settings) -> APIRouter:
                 reason=f"Starry Booster Synergy for user {member.id}",
             )
             try:
-                await role.edit(position=safe_position, reason="Position Starry booster role safely")
+                await role.edit(
+                    position=safe_position, reason="Position Starry booster role safely"
+                )
                 if icon is not None:
                     await role.edit(display_icon=icon, reason="Set Starry booster role icon")
                 await member.add_roles(role, reason="Assigned personal Starry booster role")
@@ -503,7 +565,10 @@ def create_booster_router(settings: Settings) -> APIRouter:
         except discord.Forbidden:
             return _no_store(
                 JSONResponse(
-                    {"success": False, "error": "Discord denied role creation. Check Manage Roles and hierarchy."},
+                    {
+                        "success": False,
+                        "error": "Discord denied role creation. Check Manage Roles and hierarchy.",
+                    },
                     status_code=403,
                 ),
                 private=True,
@@ -511,7 +576,10 @@ def create_booster_router(settings: Settings) -> APIRouter:
         except Exception as exc:
             logger.error("Booster role creation failed (%s)", type(exc).__name__)
             return _no_store(
-                JSONResponse({"success": False, "error": "Could not create the booster role."}, status_code=500),
+                JSONResponse(
+                    {"success": False, "error": "Could not create the booster role."},
+                    status_code=500,
+                ),
                 private=True,
             )
 
@@ -528,7 +596,9 @@ def create_booster_router(settings: Settings) -> APIRouter:
         raw_body = await request.body()
         if len(raw_body) > 8192:
             return _no_store(
-                JSONResponse({"success": False, "error": "Role payload is too large."}, status_code=413),
+                JSONResponse(
+                    {"success": False, "error": "Role payload is too large."}, status_code=413
+                ),
                 private=True,
             )
         try:
@@ -537,7 +607,9 @@ def create_booster_router(settings: Settings) -> APIRouter:
             body = None
         if not isinstance(body, dict) or set(body) - {"name", "color", "icon"}:
             return _no_store(
-                JSONResponse({"success": False, "error": "Invalid booster role payload."}, status_code=400),
+                JSONResponse(
+                    {"success": False, "error": "Invalid booster role payload."}, status_code=400
+                ),
                 private=True,
             )
         try:
@@ -553,13 +625,17 @@ def create_booster_router(settings: Settings) -> APIRouter:
                 raise BoosterRequestError("Your custom role no longer exists. Create it again.")
             bot_member = guild.me
             if not bot_member.guild_permissions.manage_roles or role >= bot_member.top_role:
-                raise BoosterRequestError("Starry cannot manage this role because of its role hierarchy.")
+                raise BoosterRequestError(
+                    "Starry cannot manage this role because of its role hierarchy."
+                )
             updates: dict[str, Any] = {}
             record_updates: dict[str, Any] = {}
             if "name" in body:
                 name = body["name"]
                 if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
-                    raise BoosterRequestError("Role name must contain between 1 and 100 characters.")
+                    raise BoosterRequestError(
+                        "Role name must contain between 1 and 100 characters."
+                    )
                 updates["name"] = name.strip()
                 record_updates["name"] = name.strip()
             if "color" in body:
@@ -617,13 +693,18 @@ def create_booster_router(settings: Settings) -> APIRouter:
             )
         except discord.Forbidden:
             return _no_store(
-                JSONResponse({"success": False, "error": "Discord denied this role update."}, status_code=403),
+                JSONResponse(
+                    {"success": False, "error": "Discord denied this role update."}, status_code=403
+                ),
                 private=True,
             )
         except Exception as exc:
             logger.error("Booster role update failed (%s)", type(exc).__name__)
             return _no_store(
-                JSONResponse({"success": False, "error": "Could not update the booster role."}, status_code=500),
+                JSONResponse(
+                    {"success": False, "error": "Could not update the booster role."},
+                    status_code=500,
+                ),
                 private=True,
             )
 
@@ -643,18 +724,25 @@ def create_booster_router(settings: Settings) -> APIRouter:
             body = None
         if not isinstance(body, dict) or set(body) != {"friendId"}:
             return _no_store(
-                JSONResponse({"success": False, "error": "A friend user ID is required."}, status_code=400),
+                JSONResponse(
+                    {"success": False, "error": "A friend user ID is required."}, status_code=400
+                ),
                 private=True,
             )
         friend_id = body["friendId"]
         if not _is_snowflake(friend_id):
             return _no_store(
-                JSONResponse({"success": False, "error": "Invalid friend user ID."}, status_code=400),
+                JSONResponse(
+                    {"success": False, "error": "Invalid friend user ID."}, status_code=400
+                ),
                 private=True,
             )
         if friend_id == str(member.id):
             return _no_store(
-                JSONResponse({"success": False, "error": "You already own this custom booster role."}, status_code=400),
+                JSONResponse(
+                    {"success": False, "error": "You already own this custom booster role."},
+                    status_code=400,
+                ),
                 private=True,
             )
         try:
@@ -664,22 +752,36 @@ def create_booster_router(settings: Settings) -> APIRouter:
         except Exception as exc:
             logger.error("Booster role target lookup failed (%s)", type(exc).__name__)
             return _no_store(
-                JSONResponse({"success": False, "error": "Could not load that server member."}, status_code=502),
+                JSONResponse(
+                    {"success": False, "error": "Could not load that server member."},
+                    status_code=502,
+                ),
                 private=True,
             )
         if target is None:
             return _no_store(
-                JSONResponse({"success": False, "error": "Friend not found in server."}, status_code=404),
+                JSONResponse(
+                    {"success": False, "error": "Friend not found in server."}, status_code=404
+                ),
                 private=True,
             )
         if target.bot:
             return _no_store(
-                JSONResponse({"success": False, "error": "Custom booster roles cannot be assigned to bots."}, status_code=400),
+                JSONResponse(
+                    {"success": False, "error": "Custom booster roles cannot be assigned to bots."},
+                    status_code=400,
+                ),
                 private=True,
             )
         if getattr(member, "premium_since", None) is None and int(member.id) != int(guild.owner_id):
             return _no_store(
-                JSONResponse({"success": False, "error": "Your server boost must be active to share your custom role."}, status_code=403),
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Your server boost must be active to share your custom role.",
+                    },
+                    status_code=403,
+                ),
                 private=True,
             )
 
@@ -691,7 +793,9 @@ def create_booster_router(settings: Settings) -> APIRouter:
                 raise BoosterRequestError("You do not have a custom booster role.")
             role = guild.get_role(int(record["roleId"]))
             if role is None:
-                raise BoosterRequestError("Your custom booster role could not be found in this server.")
+                raise BoosterRequestError(
+                    "Your custom booster role could not be found in this server."
+                )
             shared = record.get("sharedWith") or []
             if friend_id in shared:
                 raise BoosterRequestError("This member already has your custom booster role.")
@@ -752,7 +856,9 @@ def create_booster_router(settings: Settings) -> APIRouter:
                 JSONResponse(
                     {
                         "success": True,
-                        "message": f"💜 Successfully shared your custom role with {target.display_name}!",
+                        "message": (
+                            f"💜 Successfully shared your custom role with {target.display_name}!"
+                        ),
                         "sharedWith": refreshed.get("sharedWith", []),
                     }
                 ),
@@ -765,13 +871,25 @@ def create_booster_router(settings: Settings) -> APIRouter:
             )
         except discord.Forbidden:
             return _no_store(
-                JSONResponse({"success": False, "error": "Starry cannot assign this role. Check role hierarchy and Manage Roles."}, status_code=403),
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": (
+                            "Starry cannot assign this role. "
+                            "Check role hierarchy and Manage Roles."
+                        ),
+                    },
+                    status_code=403,
+                ),
                 private=True,
             )
         except Exception as exc:
             logger.error("Booster role share failed (%s)", type(exc).__name__)
             return _no_store(
-                JSONResponse({"success": False, "error": "Could not share the booster role."}, status_code=500),
+                JSONResponse(
+                    {"success": False, "error": "Could not share the booster role."},
+                    status_code=500,
+                ),
                 private=True,
             )
 
@@ -789,9 +907,16 @@ def create_booster_router(settings: Settings) -> APIRouter:
             body = await request.json()
         except (ValueError, UnicodeDecodeError):
             body = None
-        if not isinstance(body, dict) or set(body) != {"friendId"} or not _is_snowflake(body["friendId"]):
+        if (
+            not isinstance(body, dict)
+            or set(body) != {"friendId"}
+            or not _is_snowflake(body["friendId"])
+        ):
             return _no_store(
-                JSONResponse({"success": False, "error": "A valid friend user ID is required."}, status_code=400),
+                JSONResponse(
+                    {"success": False, "error": "A valid friend user ID is required."},
+                    status_code=400,
+                ),
                 private=True,
             )
         friend_id = body["friendId"]
@@ -810,9 +935,13 @@ def create_booster_router(settings: Settings) -> APIRouter:
                 target = None
             if role is not None and target is not None:
                 try:
-                    await target.remove_roles(role, reason=f"Unshared Starry booster role by user {member.id}")
-                except discord.Forbidden:
-                    raise BoosterRequestError("Starry cannot remove the shared role because of role hierarchy.")
+                    await target.remove_roles(
+                        role, reason=f"Unshared Starry booster role by user {member.id}"
+                    )
+                except discord.Forbidden as exc:
+                    raise BoosterRequestError(
+                        "Starry cannot remove the shared role because of role hierarchy."
+                    ) from exc
             await request.app.state.mongo.booster_roles.update_one(
                 {"guildId": guild_id, "userId": str(member.id)},
                 {
@@ -848,7 +977,10 @@ def create_booster_router(settings: Settings) -> APIRouter:
         except Exception as exc:
             logger.error("Booster role unshare failed (%s)", type(exc).__name__)
             return _no_store(
-                JSONResponse({"success": False, "error": "Could not revoke the shared role."}, status_code=500),
+                JSONResponse(
+                    {"success": False, "error": "Could not revoke the shared role."},
+                    status_code=500,
+                ),
                 private=True,
             )
 
@@ -871,7 +1003,9 @@ def create_booster_router(settings: Settings) -> APIRouter:
             if role is not None:
                 bot_member = guild.me
                 if not bot_member.guild_permissions.manage_roles or role >= bot_member.top_role:
-                    raise BoosterRequestError("Starry cannot delete this role because of role hierarchy.")
+                    raise BoosterRequestError(
+                        "Starry cannot delete this role because of role hierarchy."
+                    )
                 await role.delete(reason="Booster requested custom role deletion")
             await request.app.state.mongo.booster_roles.delete_one(
                 {"guildId": guild_id, "userId": str(member.id)}
@@ -892,13 +1026,22 @@ def create_booster_router(settings: Settings) -> APIRouter:
             )
         except discord.Forbidden:
             return _no_store(
-                JSONResponse({"success": False, "error": "Starry cannot delete this role because of role hierarchy."}, status_code=403),
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Starry cannot delete this role because of role hierarchy.",
+                    },
+                    status_code=403,
+                ),
                 private=True,
             )
         except Exception as exc:
             logger.error("Booster role delete failed (%s)", type(exc).__name__)
             return _no_store(
-                JSONResponse({"success": False, "error": "Could not delete the booster role."}, status_code=500),
+                JSONResponse(
+                    {"success": False, "error": "Could not delete the booster role."},
+                    status_code=500,
+                ),
                 private=True,
             )
         return _no_store(
@@ -931,6 +1074,7 @@ def _safe_role_record(record: Mapping[str, Any] | None) -> dict[str, Any] | None
         "hexColor",
         "existsInGuild",
     }
+
     def safe(value: Any) -> Any:
         if isinstance(value, datetime):
             return value.isoformat()
@@ -939,4 +1083,5 @@ def _safe_role_record(record: Mapping[str, Any] | None) -> dict[str, Any] | None
         if value is None or isinstance(value, (str, bool, int, float)):
             return value
         return None
+
     return {key: safe(value) for key, value in record.items() if key in allowed}
