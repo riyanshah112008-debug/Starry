@@ -15,4 +15,15 @@ function getDashboardOrigins(env = process.env) {
         .filter(Boolean));
 }
 
-module.exports = { DEFAULT_DASHBOARD_ORIGINS, getDashboardOrigins };
+// Only ever redirect back to an allowlisted dashboard origin. Prevents
+// host-header/open-redirect abuse when RENDER_EXTERNAL_URL is unset and the
+// callback would otherwise trust the request's Host header verbatim.
+function resolveSafeRedirectBase(candidate, env = process.env) {
+    const origins = getDashboardOrigins(env);
+    const clean = String(candidate || '').trim().replace(/\/+$/, '');
+    if (clean && origins.has(clean)) return clean;
+    const first = origins.values().next();
+    return first.done ? '' : first.value;
+}
+
+module.exports = { DEFAULT_DASHBOARD_ORIGINS, getDashboardOrigins, resolveSafeRedirectBase };

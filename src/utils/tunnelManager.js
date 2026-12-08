@@ -34,8 +34,12 @@ async function startTunnel() {
 }
 
 function getPublicUrl() {
-    for (const key of ['VERIFY_URL', 'PUBLIC_VERIFY_URL', 'CUSTOM_DOMAIN']) {
-        const value = normalizeUrl(process.env[key]);
+    const candidates = [
+        normalizeUrl(process.env.VERIFY_URL),
+        normalizeUrl(process.env.PUBLIC_VERIFY_URL),
+        normalizeUrl(process.env.CUSTOM_DOMAIN)
+    ];
+    for (const value of candidates) {
         if (value) return value;
     }
 

@@ -28,4 +28,17 @@ const legacy = getDashboardOrigins({
 assert(!legacy.has('https://untrusted-preview.example'));
 assert(!legacy.has('https://temporary-preview.example'));
 assert(!legacy.has('https://old-website.example'));
+
+// OAuth/Spotify redirects must only ever target allowlisted dashboard origins.
+const { resolveSafeRedirectBase } = require('../src/utils/dashboardOrigins');
+const safeEnv = { RENDER_EXTERNAL_URL: 'https://starry-service.onrender.com' };
+assert.equal(resolveSafeRedirectBase('https://starry-service.onrender.com/', safeEnv), 'https://starry-service.onrender.com');
+assert.equal(resolveSafeRedirectBase('https://starry-il8g.onrender.com///', safeEnv), 'https://starry-il8g.onrender.com');
+// A spoofed Host header or unknown origin falls back to the canonical default.
+assert.equal(resolveSafeRedirectBase('https://evil.example', safeEnv), 'https://starry-il8g.onrender.com');
+assert.equal(resolveSafeRedirectBase('', safeEnv), 'https://starry-il8g.onrender.com');
+assert.equal(resolveSafeRedirectBase(undefined, safeEnv), 'https://starry-il8g.onrender.com');
+// With no environment configuration at all the immutable default remains.
+assert.equal(resolveSafeRedirectBase('https://evil.example', {}), 'https://starry-il8g.onrender.com');
+
 console.log('Dashboard origin policy tests passed.');

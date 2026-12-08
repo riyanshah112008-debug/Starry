@@ -24,7 +24,7 @@ const { engine: boosterEngine } = require('./boosterRoleEngine');
 const { TIER_CONFIG, getOrderStatus } = require('../utils/paymentHelper');
 const { canAccessPremiumOrder } = require('../utils/paymentOrderAccess');
 const config = require('../config');
-const { getDashboardOrigins } = require('../utils/dashboardOrigins');
+const { getDashboardOrigins, resolveSafeRedirectBase } = require('../utils/dashboardOrigins');
 const { isServerOrUserPremium } = require('../utils/premiumHelper');
 const { parseSpotifyUrl, resolveSpotifyUrl } = require('../utils/spotifyApi');
 const { rankAndFilterCanonicalTracks, scoreTrack } = require('../utils/musicManager');
@@ -377,7 +377,9 @@ function setupDashboardRoutes(app, client) {
         // served this callback, so the Render URL works as the frontend out of the box.
         // Keep the Render service as the canonical site after OAuth. A stale FRONTEND_URL or
         // PUBLIC_URL pointing at a temporary Base44 preview must never move the public site.
-        const frontendBase = publicBase;
+        // Only allowlisted dashboard origins are ever used, so a spoofed Host header
+        // cannot turn the OAuth callback into an open redirect.
+        const frontendBase = resolveSafeRedirectBase(publicBase);
         const cookiePart = (req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith('starry_oauth_state='));
         const cookieState = cookiePart ? cookiePart.slice('starry_oauth_state='.length) : '';
         const secureCookie = (req.secure || req.headers['x-forwarded-proto'] === 'https') ? '; Secure' : '';
@@ -1938,9 +1940,12 @@ function setupDashboardRoutes(app, client) {
     // Spotify callback consumes an opaque, single-use state and resolves the
     // Discord owner from MongoDB. User IDs are never accepted from the browser.
     app.get('/api/spotify/callback', actionLimiter, async (req, res) => {
+        // Redirect failures back to an allowlisted dashboard origin only; never
+        // trust the request Host header for post-OAuth navigation.
+        const frontendBase = resolveSafeRedirectBase(process.env.RENDER_EXTERNAL_URL || getPublicUrl());
         const { code, state, error } = req.query;
         if (typeof state !== 'string' || !/^[a-f0-9]{64}$/.test(state)) {
-            return res.status(400).send('<h1>Spotify connection could not be verified. Start again from Starry.</h1>');
+            return res.redirect(`${frontendBase}/?error=spotify_state_invalid`);
         }
 
         let stateRecord;
@@ -1951,10 +1956,10 @@ function setupDashboardRoutes(app, client) {
                 errorName: storageError?.name || 'Error',
                 errorCode: typeof storageError?.code === 'string' ? storageError.code.slice(0, 40) : undefined
             });
-            return res.status(503).send('<h1>Spotify connection is temporarily unavailable. Please retry.</h1>');
+            return res.redirect(`${frontendBase}/?error=spotify_state_store_unavailable`);
         }
         if (!stateRecord) {
-            return res.status(400).send('<h1>This Spotify connection request is invalid or has expired. Start again from Starry.</h1>');
+            return res.redirect(`${frontendBase}/?error=spotify_state_expired`);
         }
         res.set({
             'Cache-Control': 'no-store',
@@ -1971,7 +1976,7 @@ function setupDashboardRoutes(app, client) {
             );
         }
         if (typeof code !== 'string' || !code) {
-            return res.status(400).send('<h1>Spotify did not return an authorization code. Start again from Starry.</h1>');
+            return res.redirect(`${frontendBase}/?error=spotify_code_missing`);
         }
 
         try {

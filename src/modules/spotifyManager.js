@@ -12,8 +12,11 @@ const { StarryAudioEngine } = require('../utils/nativeAudioEngine');
 const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID || '';
 const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET || '';
 
+const SPOTIFY_TOKEN_FIELDS = Object.freeze(new Set(['accessToken', 'refreshToken']));
+
 function readSpotifyToken(userDoc, tokenName) {
-    const encrypted = userDoc?.[tokenName + 'Encrypted'];
+    if (!SPOTIFY_TOKEN_FIELDS.has(tokenName)) return '';
+    const encrypted = userDoc?.[`${tokenName}Encrypted`];
     if (encrypted) return decryptSpotifyToken(encrypted);
     return typeof userDoc?.[tokenName] === 'string' ? userDoc[tokenName] : '';
 }
