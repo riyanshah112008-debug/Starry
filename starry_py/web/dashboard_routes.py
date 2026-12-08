@@ -112,7 +112,7 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                 private=True,
             )
         try:
-            session, guild, error = await _authorized_guild(request, guild_id)
+            _, guild, error = await _authorized_guild(request, guild_id)
         except Exception as exc:
             logger.error("Dashboard guild authorization failed (%s)", type(exc).__name__)
             return _no_store(
@@ -339,7 +339,7 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                 private=True,
             )
         try:
-            session, guild, error = await _authorized_guild(request, guild_id)
+            _, _, error = await _authorized_guild(request, guild_id)
         except Exception as exc:
             logger.error("Dashboard welcome authorization failed (%s)", type(exc).__name__)
             return _no_store(
