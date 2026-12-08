@@ -298,6 +298,28 @@ def test_leveling_settings_reject_out_of_range_or_inconsistent_xp(
         client.__exit__(None, None, None)
 
 
+def test_leveling_one_sided_xp_update_respects_existing_other_bound(
+    tmp_path: Path,
+) -> None:
+    client, settings_collection, _, _, audit = _client(tmp_path)
+    settings_collection.document = {
+        "guildId": GUILD_ID,
+        "messageXpMin": 50,
+        "messageXpMax": 80,
+    }
+    try:
+        response = client.post(
+            f"/api/guild/{GUILD_ID}/leveling/settings",
+            headers=_auth(),
+            json={"messageXpMax": 40},
+        )
+        assert response.status_code == 400
+        assert settings_collection.updates == []
+        assert audit.rows == []
+    finally:
+        client.__exit__(None, None, None)
+
+
 def test_economy_get_returns_aggregate_totals_and_leaderboard(
     tmp_path: Path,
 ) -> None:
