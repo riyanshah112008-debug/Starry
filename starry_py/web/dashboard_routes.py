@@ -148,7 +148,11 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                         {
                             "isPremium": True,
                             "tier": premium_record.get("tier")
-                            or ("lifetime" if expires_at is None else effective_premium.get("tier", "premium")),
+                            or (
+                                "lifetime"
+                                if expires_at is None
+                                else effective_premium.get("tier", "premium")
+                            ),
                             "expiresAt": (
                                 expires_at.isoformat()
                                 if isinstance(expires_at, datetime)
