@@ -33,6 +33,7 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
 
     welcome_limiter = FixedWindowRateLimiter(30, 60)
     event_limiter = FixedWindowRateLimiter(30, 60)
+    embed_limiter = FixedWindowRateLimiter(20, 60)
     default_welcome_settings = {
         "channelId": "",
         "title": "✨ WELCOME TO {server} ✨",
@@ -1110,6 +1111,286 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
         return _no_store(
             JSONResponse(
                 {"success": True, "message": "Scheduled event cancelled."}
+            ),
+            private=True,
+        )
+
+    @router.post("/api/guild/{guild_id}/embed/send")
+    async def send_dashboard_embed(guild_id: str, request: Request) -> JSONResponse:
+        if not embed_limiter.allow(f"embed:{_request_ip(request, settings)}"):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Rate limit exceeded."},
+                    status_code=429,
+                ),
+                private=True,
+            )
+        if not _guild_id_is_valid(guild_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Invalid Discord server ID."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        session, guild, error = await _authorized_guild(request, guild_id)
+        if error is not None:
+            return _no_store(error, private=True)
+
+        declared_length = request.headers.get("content-length")
+        if declared_length:
+            try:
+                if int(declared_length) > 16_384:
+                    return _no_store(
+                        JSONResponse(
+                            {"success": False, "error": "Embed payload is too large."},
+                            status_code=413,
+                        ),
+                        private=True,
+                    )
+            except ValueError:
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": "Invalid request length."},
+                        status_code=400,
+                    ),
+                    private=True,
+                )
+        raw_body = await request.body()
+        if len(raw_body) > 16_384:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Embed payload is too large."},
+                    status_code=413,
+                ),
+                private=True,
+            )
+        try:
+            body = json.loads(raw_body) if raw_body else None
+        except (ValueError, UnicodeDecodeError):
+            body = None
+        if not isinstance(body, dict):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Embed payload must be a JSON object."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        allowed_keys = {
+            "channelId",
+            "title",
+            "description",
+            "color",
+            "author",
+            "authorIcon",
+            "thumbnail",
+            "image",
+            "footer",
+            "footerIcon",
+        }
+        unknown = set(body) - allowed_keys
+        if unknown:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Embed payload contains unsupported fields."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        channel_id = body.get("channelId")
+        if not isinstance(channel_id, str) or not _guild_id_is_valid(channel_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Invalid text channel selected."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        channel = guild.get_channel(int(channel_id))
+        if (
+            not isinstance(channel, (discord.TextChannel, discord.Thread))
+            or int(getattr(getattr(channel, "guild", None), "id", 0)) != guild.id
+        ):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Invalid text channel selected."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        bot_member = getattr(guild, "me", None)
+        permissions = channel.permissions_for(bot_member) if bot_member else None
+        if (
+            permissions is None
+            or not getattr(permissions, "send_messages", False)
+            or not getattr(permissions, "embed_links", False)
+        ):
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Starry needs Send Messages and Embed Links in that channel.",
+                    },
+                    status_code=403,
+                ),
+                private=True,
+            )
+
+        def clean_text(key: str, maximum: int) -> str:
+            value = body.get(key)
+            if value is None or value == "":
+                return ""
+            if not isinstance(value, str) or len(value) > maximum:
+                raise ValueError(f"{key} is too long or invalid.")
+            return value.strip()
+
+        def clean_url(key: str) -> str:
+            raw = clean_text(key, 500)
+            if not raw:
+                return ""
+            try:
+                parsed = urlsplit(raw)
+                if (
+                    parsed.scheme not in {"http", "https"}
+                    or not parsed.hostname
+                    or parsed.username
+                    or parsed.password
+                ):
+                    raise ValueError("invalid URL")
+            except ValueError:
+                raise ValueError(f"{key} must be an HTTP or HTTPS URL.") from None
+            return raw
+
+        try:
+            title = clean_text("title", 256)
+            description = clean_text("description", 4096)
+            author = clean_text("author", 256)
+            footer = clean_text("footer", 2048)
+            author_icon = clean_url("authorIcon")
+            footer_icon = clean_url("footerIcon")
+            thumbnail = clean_url("thumbnail")
+            image = clean_url("image")
+        except ValueError as exc:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": str(exc)},
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        theme: dict[str, Any] = {}
+        try:
+            stored_settings = await request.app.state.mongo.server_settings.find_one(
+                {"guildId": guild_id}
+            )
+            server_payload = serialize_server_settings(guild_id, stored_settings)
+            theme = server_payload.get("embedTheme") or {}
+        except Exception as exc:
+            logger.warning("Embed theme lookup failed (%s)", type(exc).__name__)
+
+        selected_color = body.get("color")
+        if selected_color is None or selected_color == "":
+            selected_color = theme.get("color") or "#5865F2"
+        if (
+            not isinstance(selected_color, str)
+            or not HEX_COLOR.fullmatch(selected_color.strip())
+        ):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Embed accent color must be a valid hex color."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        color_hex = selected_color.strip().lstrip("#")
+        if len(color_hex) == 3:
+            color_hex = "".join(character * 2 for character in color_hex)
+        total_text = (
+            len(title)
+            + len(description)
+            + len(author or theme.get("authorName", ""))
+            + len(footer or theme.get("footer", ""))
+        )
+        if total_text > 6000:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Combined embed text cannot exceed 6,000 characters."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        author_name = author or theme.get("authorName") or ""
+        author_image = author_icon or theme.get("authorIcon") or ""
+        footer_text = footer or theme.get("footer") or ""
+        footer_image = footer_icon or theme.get("footerIcon") or ""
+        embed = discord.Embed(
+            colour=discord.Colour(int(color_hex, 16)),
+            timestamp=datetime.now(UTC),
+        )
+        if title:
+            embed.title = title
+        if description:
+            embed.description = description
+        if author_name:
+            if author_image:
+                embed.set_author(name=author_name, icon_url=author_image)
+            else:
+                embed.set_author(name=author_name)
+        if thumbnail:
+            embed.set_thumbnail(url=thumbnail)
+        if image:
+            embed.set_image(url=image)
+        if footer_text:
+            if footer_image:
+                embed.set_footer(text=footer_text, icon_url=footer_image)
+            else:
+                embed.set_footer(text=footer_text)
+
+        try:
+            await channel.send(
+                embed=embed,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except Exception as exc:
+            logger.error("Dashboard embed delivery failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not send the embed to that channel."},
+                    status_code=502,
+                ),
+                private=True,
+            )
+
+        await AuditTrailService(
+            request.app.state.mongo.audit_events
+        ).record_audit_event(
+            {
+                "guildId": guild_id,
+                "actor": session.user,
+                "action": "embed.send",
+                "targetType": "channel",
+                "targetId": channel_id,
+                "summary": f"Dispatched embed to #{channel.name}",
+                "changes": {
+                    "title": title,
+                    "description": description,
+                    "color": f"#{color_hex}",
+                },
+                "ip": _request_ip(request, settings),
+            }
+        )
+        return _no_store(
+            JSONResponse(
+                {
+                    "success": True,
+                    "message": f"Embed successfully dispatched to #{channel.name}!",
+                }
             ),
             private=True,
         )
