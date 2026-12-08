@@ -75,6 +75,11 @@ class FakeAuditCollection:
         )
 
 
+class FakeMongoState(SimpleNamespace):
+    async def close(self) -> None:
+        return None
+
+
 class FakeSessionService:
     def __init__(self, guilds: list[dict[str, Any]]) -> None:
         self.guilds = guilds
@@ -106,7 +111,7 @@ def _ready_client(
     audit_collection = FakeAuditCollection()
     client = TestClient(application)
     client.__enter__()
-    application.state.mongo = SimpleNamespace(audit_events=audit_collection)
+    application.state.mongo = FakeMongoState(audit_events=audit_collection)
     application.state.mongo_status = "connected"
     application.state.session_service = FakeSessionService(guilds)
     return client, audit_collection
@@ -238,6 +243,12 @@ class FakeDiscordBot:
 
     def get_guild(self, guild_id: int) -> Any:
         return self.guild if self.guild.id == guild_id else None
+
+    def is_closed(self) -> bool:
+        return False
+
+    async def close(self) -> None:
+        return None
 
 
 def _ready_welcome_client(
