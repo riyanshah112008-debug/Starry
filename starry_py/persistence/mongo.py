@@ -51,6 +51,7 @@ class MongooseCollectionNames:
     level_settings: str = "levelsettings"
     level_users: str = "levelusers"
     users: str = "users"
+    payment_orders: str = "paymentorders"
 
 
 def database_name_from_uri(uri: str) -> str | None:
@@ -200,6 +201,10 @@ class MongoRuntime:
     @property
     def users(self) -> Any:
         return self.collection(self.collection_names.users)
+
+    @property
+    def payment_orders(self) -> Any:
+        return self.collection(self.collection_names.payment_orders)
 
     async def close(self) -> None:
         if not self._closed:
