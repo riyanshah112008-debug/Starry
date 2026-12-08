@@ -1,6 +1,6 @@
 const { Kazagumo, KazagumoPlayer, KazagumoTrack } = require('kazagumo');
-const { Connectors } = require('shoukaku');
 const KazagumoSpotify = require('kazagumo-spotify');
+const { Connectors } = require('shoukaku');
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, MessageFlags } = require('discord.js');
 const { getGuildLanguageSync, localizePayload, t } = require('./i18n');
 const { isStayConnected, setStayConnected } = require('./musicStayConnected');
@@ -223,37 +223,9 @@ Kazagumo.prototype.search = async function(query, options) {
     return res || { loadType: 'empty', tracks: [] };
 };
 
-// 🛡️ Monkey patch KazagumoSpotify so it produces root KazagumoTrack (v3.4+) instances instead of nested v2.4
-if (KazagumoSpotify && KazagumoSpotify.prototype) {
-    KazagumoSpotify.prototype.buildKazagumoTrack = function(spotifyTrack, requester, thumbnail) {
-        const track = new KazagumoTrack({
-            track: '',
-            info: {
-                sourceName: 'spotify',
-                identifier: spotifyTrack.id,
-                isSeekable: true,
-                author: spotifyTrack.artists?.[0]?.name || 'Unknown',
-                length: spotifyTrack.duration_ms,
-                isStream: false,
-                position: 0,
-                title: spotifyTrack.name,
-                uri: `https://open.spotify.com/track/${spotifyTrack.id}`,
-                thumbnail: thumbnail || spotifyTrack.album?.images?.[0]?.url
-            }
-        }, requester);
-        if (this.kazagumo) track.setKazagumo(this.kazagumo);
-        return track;
-    };
-}
-
-// 🛡️ Patch getTrack on both root and any nested KazagumoTrack classes to ensure seamless Lavalink v4 resolution
+// Kazagumo Spotify v2 targets Kazagumo v3 directly. Avoid the legacy
+// nested-v2 patch that reached into a private package-internal file.
 const trackClasses = [KazagumoTrack];
-try {
-    const nested = require('kazagumo-spotify/node_modules/kazagumo/dist/Managers/Supports/KazagumoTrack');
-    if (nested && nested.KazagumoTrack && !trackClasses.includes(nested.KazagumoTrack)) {
-        trackClasses.push(nested.KazagumoTrack);
-    }
-} catch (e) {}
 
 for (const TrackClass of trackClasses) {
     if (!TrackClass || !TrackClass.prototype) continue;
@@ -1157,7 +1129,6 @@ function createMusicManager(client) {
                 playlistPageLimit: 5, 
                 albumPageLimit: 3, 
                 searchMarket: 'US', 
-                searchPrefix: 'ytmsearch:' 
             })
         ],
         send: (guildId, payload) => {

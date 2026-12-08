@@ -10,20 +10,45 @@ jobs:
   validate:
     name: Validate bot and website
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Check out repository
+      - name: Check out pull request head
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 22.12.0
           cache: npm
+      - name: Refresh lockfile for package manifest changes
+        run: npm install --package-lock-only --ignore-scripts --legacy-peer-deps
+      - name: Apply non-breaking production dependency fixes
+        run: npm audit fix --omit=dev --legacy-peer-deps || true
+      - name: Upload refreshed lockfile for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: starry-package-lock-${{ github.run_id }}
+          path: package-lock.json
+          if-no-files-found: warn
+          retention-days: 3
       - name: Install locked production dependencies
         run: npm ci --omit=dev --legacy-peer-deps
+      - name: Report production dependency advisories
+        if: always()
+        run: |
+          npm audit --omit=dev --json > npm-audit.json || true
+          node -e 'const a=require("./npm-audit.json"); for (const v of Object.values(a.vulnerabilities||{})) console.log(JSON.stringify({name:v.name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:(v.via||[]).map(x=>typeof x==="string"?x:{name:x.name,title:x.title,url:x.url,range:x.range})})); console.log("Total advisories:", a.metadata?.vulnerabilities || {})'
       - name: Check backend and website JavaScript syntax
         run: |
           find src public -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
           node --check deploy-commands.js
       - name: Run deterministic verification tests
+        id: tests
         run: npm test
+      - name: Block high and critical production dependency advisories
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build the production Docker image
+        run: docker build --pull -t starry-pr-check .

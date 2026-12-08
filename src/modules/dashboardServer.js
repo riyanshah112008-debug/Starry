@@ -14,8 +14,8 @@ const PaymentOrder = require('../models/PaymentOrder');
 const BoosterRole = require('../models/BoosterRole');
 const User = require('../models/User');
 const OAuthSession = require('../models/OAuthSession');
-const OAuthLoginHandoff = require('../models/OAuthLoginHandoff');
 const OAuthLoginGrant = require('../models/OAuthLoginGrant');
+const SpotifyOAuthState = require('../models/SpotifyOAuthState');
 const { StarryAudioEngine } = require('../utils/nativeAudioEngine');
 const { getActiveMusicPlayer } = require('../utils/musicPlayerResolver');
 const { getPublicUrl } = require('../utils/tunnelManager');
@@ -34,8 +34,15 @@ const { recordAuditEvent, getAuditTrail } = require('../utils/auditTrail');
 const { escapeHtml, safeHttpsUrl } = require('../utils/htmlSecurity');
 const { setupTurnstileLoginRoutes } = require('./turnstileLogin');
 const { isTurnstileConfigured } = require('../utils/turnstile');
-const { consumeOAuthHandoff, hashHandoffCode } = require('../utils/oauthHandoff');
 const { consumeOAuthLoginGrant } = require('../utils/oauthLoginGrant');
+const { issueSpotifyOAuthState, consumeSpotifyOAuthState } = require('../utils/spotifyOAuthState');
+const {
+    getSessionTokenFromRequest,
+    hasBrowserSessionCookie,
+    isValidBrowserCsrfRequest,
+    setBrowserSessionCookies,
+    clearBrowserSessionCookies
+} = require('../utils/browserSession');
 
 // Short-lived cache backed by MongoDB so sessions survive Render restarts.
 const userSessions = new Map();
@@ -116,7 +123,7 @@ function setupDashboardRoutes(app, client) {
             res.setHeader('Access-Control-Allow-Credentials', 'true');
         }
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, bypass-tunnel-reminder');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-CSRF-Token, bypass-tunnel-reminder');
         res.setHeader('Referrer-Policy', 'no-referrer');
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('bypass-tunnel-reminder', 'true');
@@ -124,12 +131,23 @@ function setupDashboardRoutes(app, client) {
         next();
     });
 
+
+    // Browser sessions are carried only by HttpOnly cookies. Require a matching
+    // double-submit CSRF token and same-origin Fetch metadata for every mutation.
+    // Bearer-only API clients and signed server-to-server webhooks remain separate.
+    app.use((req, res, next) => {
+        if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ||
+            !hasBrowserSessionCookie(req)) return next();
+        if (!isValidBrowserCsrfRequest(req)) {
+            return res.status(403).json({ success: false, error: 'This request failed the same-origin security check. Refresh the page and try again.' });
+        }
+        next();
+    });
+
     // Helper: Session extractor. Raw tokens are never stored in MongoDB.
     const getSession = async (req) => {
-        const authHeader = req.headers.authorization;
-        let token = null;
-        if (authHeader && authHeader.startsWith('Bearer ')) token = authHeader.slice(7).trim();
-        if (!token || token.length > 4096) return null;
+        const token = getSessionTokenFromRequest(req);
+        if (!token) return null;
         const now = Date.now();
         const tokenHash = hashSessionToken(token);
         const renewIfNeeded = async (session) => {
@@ -355,11 +373,9 @@ function setupDashboardRoutes(app, client) {
         const host = req.get('host');
         const proto = req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
         const publicBase = (process.env.RENDER_EXTERNAL_URL || getPublicUrl() || `${proto}://${host}`).replace(/\/+$/, '');
-        // Return the user to the website origin. Defaults to the same host that
-        // served this callback, so the Render URL works as the frontend out of the box.
-        // Keep the Render service as the canonical site after OAuth. A stale FRONTEND_URL or
-        // PUBLIC_URL pointing at a temporary Base44 preview must never move the public site.
-        const frontendBase = publicBase;
+        // Post-OAuth navigation uses relative redirects only: the website and this
+        // backend are the same Render origin, so a relative target can never become
+        // an open redirect regardless of the request's Host header.
         const cookiePart = (req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith('starry_oauth_state='));
         const cookieState = cookiePart ? cookiePart.slice('starry_oauth_state='.length) : '';
         const secureCookie = (req.secure || req.headers['x-forwarded-proto'] === 'https') ? '; Secure' : '';
@@ -367,7 +383,7 @@ function setupDashboardRoutes(app, client) {
         const validState = returnedState && cookieState &&
             returnedState.length === cookieState.length &&
             crypto.timingSafeEqual(Buffer.from(returnedState), Buffer.from(cookieState));
-        if (!validState) return res.redirect(`${frontendBase}/?error=oauth_state_invalid`);
+        if (!validState) return res.redirect('/?error=oauth_state_invalid');
 
         // The cookie/state pair alone is client-controlled. Require the
         // short-lived server grant issued only after Siteverify succeeds.
@@ -378,14 +394,14 @@ function setupDashboardRoutes(app, client) {
             });
         } catch (error) {
             console.error('Discord OAuth login grant lookup failed:', error);
-            return res.redirect(`${frontendBase}/?error=oauth_login_grant_unavailable`);
+            return res.redirect('/?error=oauth_login_grant_unavailable');
         }
         if (!loginGrantConsumed) {
-            return res.redirect(`${frontendBase}/?error=oauth_login_grant_invalid`);
+            return res.redirect('/?error=oauth_login_grant_invalid');
         }
 
-        if (req.query.error) return res.redirect(`${frontendBase}/?error=discord_authorization_denied`);
-        if (!code) return res.redirect(`${frontendBase}/?error=no_code`);
+        if (req.query.error) return res.redirect('/?error=discord_authorization_denied');
+        if (!code) return res.redirect('/?error=no_code');
 
         const clientId = process.env.CLIENT_ID || process.env.APPLICATION_ID || client.user?.id || '1513589513648345368';
         const clientSecret = process.env.CLIENT_SECRET || process.env.DISCORD_CLIENT_SECRET;
@@ -394,7 +410,7 @@ function setupDashboardRoutes(app, client) {
         try {
             if (!clientSecret) {
                 console.error('Discord OAuth client secret is not configured.');
-                return res.redirect(`${frontendBase}/?error=oauth_not_configured`);
+                return res.redirect('/?error=oauth_not_configured');
             }
 
             const tokenParams = new URLSearchParams({
@@ -412,7 +428,7 @@ function setupDashboardRoutes(app, client) {
             const tokenData = await tokenRes.json().catch(() => ({}));
             if (!tokenRes.ok || !tokenData.access_token) {
                 console.error('Discord OAuth token exchange failed:', tokenRes.status, tokenData.error || tokenData.message || 'unknown_error');
-                return res.redirect(`${frontendBase}/?error=token_failed`);
+                return res.redirect('/?error=token_failed');
             }
 
             const discordHeaders = { Authorization: `Bearer ${tokenData.access_token}`, Accept: 'application/json' };
@@ -426,11 +442,11 @@ function setupDashboardRoutes(app, client) {
             ]);
             if (!userRes.ok || !userData.id) {
                 console.error('Discord OAuth profile request failed:', userRes.status);
-                return res.redirect(`${frontendBase}/?error=profile_failed`);
+                return res.redirect('/?error=profile_failed');
             }
             if (!guildsRes.ok || !Array.isArray(userGuilds)) {
                 console.error('Discord OAuth guild request failed:', guildsRes.status);
-                return res.redirect(`${frontendBase}/?error=guilds_failed`);
+                return res.redirect('/?error=guilds_failed');
             }
 
             const sessionToken = crypto.randomBytes(32).toString('hex');
@@ -441,8 +457,7 @@ function setupDashboardRoutes(app, client) {
                     username: userData.username || 'Discord user',
                     globalName: userData.global_name || userData.username || 'Discord user',
                     discriminator: userData.discriminator || '0',
-                    avatar: userData.avatar || null,
-                    email: userData.email || null
+                    avatar: userData.avatar || null
                 },
                 guilds: userGuilds,
                 discordRefreshTokenEncrypted: encryptOAuthSecret(tokenData.refresh_token),
@@ -452,7 +467,7 @@ function setupDashboardRoutes(app, client) {
             // Persist before redirecting; never send a session that cannot be reloaded.
             if (mongoose.connection.readyState !== 1) {
                 console.error('Discord OAuth session storage is unavailable: MongoDB is not connected.');
-                return res.redirect(`${frontendBase}/?error=session_store_unavailable`);
+                return res.redirect('/?error=session_store_unavailable');
             }
             await OAuthSession.create({
                 tokenHash: hashSessionToken(sessionToken),
@@ -461,45 +476,24 @@ function setupDashboardRoutes(app, client) {
                 discordRefreshTokenEncrypted: sessionData.discordRefreshTokenEncrypted,
                 expiresAt
             });
-            const handoffCode = crypto.randomBytes(32).toString('hex');
-            await OAuthLoginHandoff.create({
-                tokenHash: hashHandoffCode(handoffCode),
-                sessionTokenEncrypted: encryptOAuthSecret(sessionToken),
-                expiresAt: new Date(Date.now() + 60 * 1000)
-            });
             userSessions.set(sessionToken, sessionData);
+            // Issue the session as an HttpOnly, Secure, host-only cookie. The raw
+            // token never enters a URL, JavaScript, localStorage or sessionStorage.
+            setBrowserSessionCookies(req, res, sessionToken, {
+                maxAgeSeconds: Math.floor(SESSION_TTL_MS / 1000)
+            });
             res.set({
                 'Cache-Control': 'no-store',
                 'Referrer-Policy': 'no-referrer'
             });
-            // Only the short-lived, single-use handoff code is placed in a fragment;
-            // the long-lived dashboard session token never enters a browser URL.
-            return res.redirect(303, `${frontendBase}/dashboard.html#handoff=${encodeURIComponent(handoffCode)}`);
+            return res.redirect(303, '/dashboard.html');
         } catch (error) {
             console.error('Discord OAuth callback failed:', error);
             const storageUnavailable = mongoose.connection.readyState !== 1;
-            return res.redirect(`${frontendBase}/?error=${storageUnavailable ? 'session_store_unavailable' : 'session_store_failed'}`);
-        }
-    });
-
-    app.post('/auth/exchange', actionLimiter, async (req, res) => {
-        res.set('Cache-Control', 'no-store, private');
-        const handoffCode = typeof req.body?.code === 'string' ? req.body.code : '';
-        if (!handoffCode) return res.status(400).json({ success: false, error: 'OAuth handoff code is required.' });
-        if (mongoose.connection.readyState !== 1) {
-            return res.status(503).json({ success: false, error: 'Session service temporarily unavailable. Please retry.' });
-        }
-
-        try {
-            const sessionToken = await consumeOAuthHandoff(handoffCode, {
-                model: OAuthLoginHandoff,
-                decrypt: decryptOAuthSecret
-            });
-            if (!sessionToken) return res.status(401).json({ success: false, error: 'OAuth handoff expired or already used. Please sign in again.' });
-            return res.json({ success: true, sessionToken });
-        } catch (error) {
-            console.error('OAuth handoff exchange failed:', error);
-            return res.status(503).json({ success: false, error: 'Could not complete sign-in. Please retry.' });
+            if (storageUnavailable) {
+                return res.redirect('/?error=session_store_unavailable');
+            }
+            return res.redirect('/?error=session_store_failed');
         }
     });
 
@@ -542,7 +536,6 @@ function setupDashboardRoutes(app, client) {
                 avatar: session.user.avatar
                     ? `https://cdn.discordapp.com/avatars/${session.user.id}/${session.user.avatar}.${avatarExtension}?size=128`
                     : `https://cdn.discordapp.com/embed/avatars/${Number(session.user.discriminator || 0) % 6}.png`,
-                email: session.user.email
             },
             guilds: manageableGuilds
         });
@@ -555,6 +548,7 @@ function setupDashboardRoutes(app, client) {
                 userSessions.delete(session.token);
                 await OAuthSession.deleteOne({ tokenHash: hashSessionToken(session.token) });
             }
+            clearBrowserSessionCookies(req, res);
             res.set('Cache-Control', 'no-store');
             return res.json({ success: true, message: 'Logged out successfully.' });
         } catch (error) {
@@ -562,7 +556,6 @@ function setupDashboardRoutes(app, client) {
             return res.status(503).json({ success: false, error: 'Could not complete logout. Please retry.' });
         }
     };
-    app.get('/auth/logout', destroySession);
     app.post('/auth/logout', destroySession);
 
     // ==========================================
@@ -1923,39 +1916,69 @@ function setupDashboardRoutes(app, client) {
     // Payment approval and key-generation endpoints have been removed.
     // Premium entitlements will only be granted by verified provider webhooks.
 
-    // GET /api/spotify/login - Initiate Spotify OAuth2 Authorization
-    app.get('/api/spotify/login', (req, res) => {
-        const userId = req.query.userId;
-        if (!userId) return res.status(400).send('<h1>❌ Missing userId parameter</h1>');
-        const spotifyManager = require('./spotifyManager');
-        const publicUrl = process.env.RENDER_EXTERNAL_URL || getPublicUrl() || `http://${req.headers.host}`;
-        const redirectUri = getSpotifyRedirectUri(publicUrl);
-        const authUrl = spotifyManager.getOAuthUrl(userId, redirectUri);
-        res.redirect(authUrl);
+    // Spotify account linking is bound to the authenticated Discord session.
+    // The Discord command uses the same server-issued, single-use state store.
+    app.post('/api/spotify/login', actionLimiter, requireAuth, async (req, res) => {
+        try {
+            const state = await issueSpotifyOAuthState(req.session.user.id, { model: SpotifyOAuthState });
+            const spotifyManager = require('./spotifyManager');
+            const publicUrl = process.env.RENDER_EXTERNAL_URL || getPublicUrl() || `https://${req.get('host')}`;
+            const redirectUri = getSpotifyRedirectUri(publicUrl);
+            const authorizationUrl = spotifyManager.getOAuthUrl(redirectUri, state);
+            res.set('Cache-Control', 'no-store');
+            return res.json({ success: true, authorizationUrl });
+        } catch (error) {
+            console.error('[Spotify] Could not start authenticated account linking:', {
+                errorName: error?.name || 'Error',
+                errorCode: typeof error?.code === 'string' ? error.code.slice(0, 40) : undefined
+            });
+            return res.status(503).json({ success: false, error: 'Spotify account linking is temporarily unavailable. Please retry.' });
+        }
     });
 
-    // GET /api/spotify/callback - Handle Spotify OAuth2 Redirect
-    app.get('/api/spotify/callback', async (req, res) => {
+    // Spotify callback consumes an opaque, single-use state and resolves the
+    // Discord owner from MongoDB. User IDs are never accepted from the browser.
+    app.get('/api/spotify/callback', actionLimiter, async (req, res) => {
+        // Redirect failures use relative targets only (same Render origin as the website).
         const { code, state, error } = req.query;
-        if (error) {
-            return res.send(`
-            <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>body{background:#121212;color:#fff;font-family:sans-serif;text-align:center;padding:10vh 20px;}h2{color:#e74c3c;}</style>
-            </head><body>
-            <h2>❌ Spotify Authorization Denied</h2>
-            <p>${escapeHtml(error)}</p><p>You can close this tab and return to Discord.</p>
-            </body></html>`);
+        if (typeof state !== 'string' || !/^[a-f0-9]{64}$/.test(state)) {
+            return res.redirect('/?error=spotify_state_invalid');
         }
 
-        if (!code || !state) {
-            return res.status(400).send('<h1>❌ Missing code or state from Spotify</h1>');
+        let stateRecord;
+        try {
+            stateRecord = await consumeSpotifyOAuthState(state, { model: SpotifyOAuthState });
+        } catch (storageError) {
+            console.error('[Spotify] OAuth state lookup failed:', {
+                errorName: storageError?.name || 'Error',
+                errorCode: typeof storageError?.code === 'string' ? storageError.code.slice(0, 40) : undefined
+            });
+            return res.redirect('/?error=spotify_state_store_unavailable');
+        }
+        if (!stateRecord) {
+            return res.redirect('/?error=spotify_state_expired');
+        }
+        res.set({
+            'Cache-Control': 'no-store',
+            'Referrer-Policy': 'no-referrer',
+            'X-Content-Type-Options': 'nosniff',
+            'X-Frame-Options': 'DENY',
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src https://cdn-icons-png.flaticon.com; font-src https://fonts.gstatic.com; base-uri 'none'; frame-ancestors 'none'"
+        });
+        if (error) {
+            // The user cancelled Spotify authorization: send them back to the
+            // website, which renders the explanation (no server-side HTML sink).
+            return res.redirect('/?error=spotify_authorization_denied');
+        }
+        if (typeof code !== 'string' || !code) {
+            return res.redirect('/?error=spotify_code_missing');
         }
 
         try {
             const spotifyManager = require('./spotifyManager');
-            const publicUrl = process.env.RENDER_EXTERNAL_URL || getPublicUrl() || `http://${req.headers.host}`;
+            const publicUrl = process.env.RENDER_EXTERNAL_URL || getPublicUrl() || `https://${req.get('host')}`;
             const redirectUri = getSpotifyRedirectUri(publicUrl);
-            const { profile } = await spotifyManager.handleOAuthCallback(code, redirectUri, state);
+            const { profile } = await spotifyManager.handleOAuthCallback(code, redirectUri, stateRecord.userId);
 
             res.send(`
             <!DOCTYPE html>
@@ -1981,19 +2004,20 @@ function setupDashboardRoutes(app, client) {
                     <div class="user-badge">🟢 Connected as ${escapeHtml(profile?.display_name || profile?.id || 'Spotify user')}</div>
                     <h2>Spotify Connected!</h2>
                     <p>Starry has successfully authorized your Spotify account. You can now use <strong>,spotify myplaylists</strong> or <strong>,spotify play</strong> in Discord!</p>
-                    <p style="color:#6B7280; font-size:0.85rem;">You may now safely close this window and return to Discord.</p>
+                    <p style="color:#6B7280; font-size:0.85rem;">You can return to Discord or reopen the Starry Music workspace.</p>
+                    <a class="btn" href="/music.html">Return to Starry Music workspace</a>
                 </div>
             </body>
             </html>
             `);
         } catch (err) {
-            res.status(500).send(`
-            <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>body{background:#121212;color:#fff;font-family:sans-serif;text-align:center;padding:10vh 20px;}h2{color:#e74c3c;}</style>
-            </head><body>
-            <h2>❌ Connection Error</h2>
-            <p>${escapeHtml(err?.message || 'An unexpected connection error occurred.')}</p>
-            </body></html>`);
+            console.error('[Spotify] OAuth callback failed:', {
+                errorName: err?.name || 'Error',
+                errorCode: typeof err?.code === 'string' ? err.code.slice(0, 40) : undefined
+            });
+            // Same-origin relative redirect: the website renders the failure
+            // message, so the backend never assembles HTML responses.
+            return res.redirect('/?error=spotify_connection_unavailable');
         }
     });
 

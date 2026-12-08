@@ -5,6 +5,7 @@
 
 require('dotenv').config();
 const { getDashboardOrigins } = require('./utils/dashboardOrigins');
+const { securityHeaders } = require('./utils/securityHeaders');
 
 // 🌐 Modern Dual-Stack Happy Eyeballs (Auto-selects working IPv4/IPv6 on mobile/cellular networks)
 const net = require('net');
@@ -55,7 +56,6 @@ const { Connectors } = require('shoukaku');
 const { Kazagumo } = require('kazagumo');
 const fs = require('fs');
 const path = require('path');
-const KazagumoSpotify = require('kazagumo-spotify');
 const { cleanToken, maskToken, verifyDiscordToken } = require('./utils/tokenSanitizer');
 
 const config = require('./config');
@@ -68,6 +68,8 @@ const app = express();
 app.set('trust proxy', process.env.RENDER === 'true' || process.env.RENDER === '1' ? 1 : false);
 const port = process.env.PORT || 10000;
 
+app.use(securityHeaders);
+
 const allowedOrigins = getDashboardOrigins();
 app.use(cors({
     origin(origin, callback) {
@@ -76,7 +78,7 @@ app.use(cors({
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Setup-Secret']
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Setup-Secret', 'X-CSRF-Token']
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true })); 

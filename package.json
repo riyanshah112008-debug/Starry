@@ -1,5 +1,5 @@
 {
-  "name": "manager-bot",
+  "name": "starry-discord-bot",
   "version": "1.0.0",
   "description": "Starry Discord Bot with Voice AI and Management features",
   "main": "src/index.js",
@@ -13,10 +13,9 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
-    "@discord-player/extractor": "^4.5.0",
     "@discordjs/voice": "^0.19.2",
     "@distube/ytdl-core": "^4.16.12",
-    "@google/genai": "latest",
+    "@google/genai": "2.13.0",
     "@noble/ciphers": "^2.4.0",
     "@snazzah/davey": "^0.1.12",
     "@stablelib/xchacha20poly1305": "^2.0.1",
@@ -27,12 +26,9 @@
     "express": "^4.18.2",
     "express-rate-limit": "^8.7.0",
     "google-translate-api-x": "^10.6.0",
-    "google-tts-api": "^2.0.2",
     "husky": "^9.0.0",
     "kazagumo": "^3.0.0",
-    "kazagumo-spotify": "^1.0.0",
     "libsodium-wrappers": "^0.7.13",
-    "localtunnel": "^2.0.2",
     "mongoose": "^8.24.10",
     "opusscript": "^0.0.8",
     "play-dl": "^1.9.7",
@@ -40,6 +36,7 @@
     "shoukaku": "^4.0.0",
     "spotify-url-info": "^3.3.3",
     "tweetnacl": "^1.0.3",
-    "undici": "^6.19.8"
+    "undici": "^6.19.8",
+    "kazagumo-spotify": "^2.1.1"
   }
 }

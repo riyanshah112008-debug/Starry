@@ -8,7 +8,7 @@ Starry is a Discord management bot with a web control center. **Render is the in
 - **MongoDB:** persistent application storage. Configure `MONGO_URI` in Render; do not rely on the container filesystem for durable data.
 - **Cloudflare Turnstile:** protects Discord OAuth sign-in. Both Site Key and Secret Key are required; server-side Siteverify fails closed if they are missing or invalid.
 - **Spotify OAuth:** account linking only. Register the exact Render callback URL `https://YOUR-RENDER-HOST/api/spotify/callback` in the Spotify Developer Dashboard and set `SPOTIFY_REDIRECT_URI`.
-- **Firebase:** retained for the optional phone-database relay. The old Firebase Hosting workflow is still present as a temporary fallback until Render is verified; remove/disable that legacy workflow during the final Render cutover.
+- **Firebase:** retained only for the optional phone-database relay and as a legacy-domain redirect. The old Firebase Hosting domains redirect visitors to the canonical Render website; Firebase is not a second website or dashboard origin.
 - **Supabase:** not currently a production dependency. No production data is migrated to Supabase by this deployment.
 
 ## Render deployment
@@ -42,6 +42,7 @@ Render Blueprint secret entries marked `sync: false` are prompted for when a Blu
 
 - `GEMINI_API_KEY`: AI features.
 - `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI`: Spotify account linking.
+- `SPOTIFY_TOKEN_ENCRYPTION_KEY`: optional dedicated long-term key for Spotify tokens; otherwise Starry uses the required SESSION_ENCRYPTION_KEY. Keep the key stable or existing linked-account tokens cannot be decrypted.
 - `SETUP_SECRET`: protected remote activation endpoint.
 - `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`: phone database relay only.
 - `OWNER_ID` / `OWNER_IDS`: additional bot owner IDs.
@@ -54,6 +55,8 @@ The app may derive its public base URL from Render's `RENDER_EXTERNAL_URL`, but 
 The Blueprint currently keeps the Free plan to avoid silently introducing hosting costs. Render Free web services spin down after 15 minutes without inbound traffic and can take about a minute to wake. Render explicitly positions Free services for testing and hobby use, not production. A Discord bot that must stay connected to the gateway and voice channels 24/7 cannot be guaranteed on this plan. Do not treat a successful HTTP health check as proof that the Discord gateway, music nodes, OAuth, or database are all healthy.
 
 ## Verification gates
+
+Review the [20-point web security release gate](docs/20-point-security-audit.md). It records verified code controls separately from items that still need CI, staging, or provider-side evidence.
 
 Before production cutover:
 

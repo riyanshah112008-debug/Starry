@@ -1,36 +1,27 @@
-# Starry website and Render backend deployment
+# Starry legacy Firebase domain compatibility
 
-The website is static content in `public/` and is deployed to Firebase Hosting. The Discord bot, OAuth callback, dashboard API, database access and music controls run on the Render Node.js service.
+Render is the **only canonical website and application host** for Starry:
+- Public landing pages
+- Discord OAuth and dashboard sessions
+- Control Center pages and API routes
+- Discord bot runtime
 
-The browser bridge in `public/firebase-bridge.js` sends backend paths (`/api/`, `/auth/`, `/health`, and related routes) directly to the configured Render service. Firebase Hosting does not need a Cloud Function proxy for this setup.
+The legacy Firebase Hosting domains are retained temporarily as redirect-only entry points. The shared browser bridge redirects those old hostnames to the same path on:
 
-## Deploy the website
+`https://starry-il8g.onrender.com`
 
-1. Select the correct Firebase project.
-2. Deploy the Hosting target with `firebase deploy --only hosting`.
-3. Confirm the Firebase default domain and any custom domain both load the same Starry website.
+Do not configure Firebase Hosting as a second active website, do not set it as `FRONTEND_URL`, and do not add Firebase Hosting origins to the dashboard CORS allowlist.
 
-## Render environment
+Firebase remains an optional server-side phone-database relay integration. Its service-account key must stay in the Render environment and must never be embedded in browser JavaScript.
 
-Set these backend environment variables in Render:
+## OAuth and browser sessions
 
-- `FRONTEND_URL`: the primary public website origin. This can be the Render URL itself (for example `https://starry-il8g.onrender.com`) or a separately hosted site such as `https://YOUR_SITE.web.app`.
-- `PUBLIC_URL`: the same public website origin (used by links and verification pages).
-- `CORS_ORIGINS`: optional comma-separated list of every allowed website origin, including any custom domain.
-- `DISCORD_REDIRECT_URI`: the Render backend callback URL, for example `https://YOUR_RENDER_SERVICE.onrender.com/auth/callback`.
-- `CLIENT_ID` and `CLIENT_SECRET`: the Discord application's OAuth credentials.
-- `DISCORD_TOKEN` and `MONGO_URI`: keep these only in Render's private environment settings.
+- Use Discord OAuth only through `/auth/login`.
+- Cloudflare Turnstile is validated server-side before the Discord authorization redirect.
+- Register `https://starry-il8g.onrender.com/auth/callback` in the Discord Developer Portal and set the exact same value in Render as `DISCORD_REDIRECT_URI`.
+- The callback sets an HttpOnly, Secure, host-only session cookie on the Render origin.
+- Dashboard writes use the same-origin CSRF token. The browser must not store dashboard bearer tokens in LocalStorage or SessionStorage.
 
-## Discord Developer Portal
+## Hosting limitation
 
-Add the exact value of `DISCORD_REDIRECT_URI` to the Discord application's OAuth2 redirect URI list. The callback belongs to the Render backend, not Firebase Hosting, because the backend performs the code exchange and creates the login session.
-
-## Validation
-
-1. Open the public website and confirm its assets load.
-2. Select **Sign in** and complete Discord OAuth.
-3. Confirm the callback returns to `FRONTEND_URL` and the profile appears.
-4. Open the dashboard, select a server, and confirm its data loads.
-5. Test a read-only dashboard API call before trying any server-changing control.
-
-Firebase Hosting serves the website only. Keep the Discord Gateway process running on Render or another persistent Node.js host.
+The Render Blueprint remains on the Free plan to avoid introducing unapproved hosting charges. Render Free services can spin down, so this configuration is not a guarantee of uninterrupted Discord Gateway or voice uptime. A paid persistent service requires explicit owner approval.

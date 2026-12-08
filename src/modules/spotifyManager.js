@@ -6,10 +6,39 @@
 const fetch = globalThis.fetch;
 const spotifyUrlInfo = require('spotify-url-info')(fetch);
 const UserSpotify = require('../models/UserSpotify');
+const { encryptSpotifyToken, decryptSpotifyToken } = require('../utils/spotifyTokenCrypto');
 const { StarryAudioEngine } = require('../utils/nativeAudioEngine');
 
 const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID || '';
 const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET || '';
+
+function readSpotifyToken(userDoc, tokenName) {
+    if (tokenName === 'accessToken') {
+        if (userDoc?.accessTokenEncrypted) return decryptSpotifyToken(userDoc.accessTokenEncrypted);
+        return typeof userDoc?.accessToken === 'string' ? userDoc.accessToken : '';
+    }
+    if (tokenName === 'refreshToken') {
+        if (userDoc?.refreshTokenEncrypted) return decryptSpotifyToken(userDoc.refreshTokenEncrypted);
+        return typeof userDoc?.refreshToken === 'string' ? userDoc.refreshToken : '';
+    }
+    return '';
+}
+
+async function migrateLegacySpotifyTokens(userDoc) {
+    if (!userDoc) return;
+    const hasLegacyAccess = Boolean(userDoc.accessToken);
+    const hasLegacyRefresh = Boolean(userDoc.refreshToken);
+    if (!hasLegacyAccess && !hasLegacyRefresh) return;
+    if (hasLegacyAccess && !userDoc.accessTokenEncrypted) {
+        userDoc.accessTokenEncrypted = encryptSpotifyToken(userDoc.accessToken);
+    }
+    if (hasLegacyRefresh && !userDoc.refreshTokenEncrypted) {
+        userDoc.refreshTokenEncrypted = encryptSpotifyToken(userDoc.refreshToken);
+    }
+    userDoc.accessToken = '';
+    userDoc.refreshToken = '';
+    await userDoc.save();
+}
 
 class SpotifyManager {
     constructor() {
@@ -43,7 +72,13 @@ class SpotifyManager {
         return null;
     }
 
-    getOAuthUrl(userId, redirectUri) {
+    getOAuthUrl(redirectUri, state) {
+        if (!SPOTIFY_CLIENT_ID || !SPOTIFY_CLIENT_SECRET) {
+            throw new Error('Spotify OAuth is not configured on this Starry service.');
+        }
+        if (typeof state !== 'string' || !/^[a-f0-9]{64}$/.test(state)) {
+            throw new TypeError('A server-issued Spotify OAuth state is required.');
+        }
         const scopes = [
             'playlist-read-private',
             'playlist-read-collaborative',
@@ -57,7 +92,7 @@ class SpotifyManager {
             response_type: 'code',
             redirect_uri: redirectUri,
             scope: scopes,
-            state: userId,
+            state,
             show_dialog: 'true'
         });
 
@@ -81,30 +116,37 @@ class SpotifyManager {
             }).toString()
         });
 
-        const tokenData = await tokenRes.json();
-        if (!tokenData.access_token) {
-            throw new Error(tokenData.error_description || tokenData.error || 'Failed to obtain access token from Spotify.');
+        const tokenData = await tokenRes.json().catch(() => ({}));
+        if (!tokenRes.ok || !tokenData.access_token) {
+            throw new Error(tokenData.error_description || tokenData.error || 'Spotify token exchange failed.');
         }
 
-        // Fetch User Profile
+        // Fetch and validate the Spotify profile before linking the account.
         const profRes = await fetch('https://api.spotify.com/v1/me', {
             headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
         });
-        const profile = await profRes.json();
+        const profile = await profRes.json().catch(() => ({}));
+        if (!profRes.ok || !profile.id) throw new Error('Spotify could not verify the authorized account.');
 
         const expiresAt = new Date(Date.now() + ((tokenData.expires_in || 3600) * 1000));
+        const accessTokenEncrypted = encryptSpotifyToken(tokenData.access_token);
+        const refreshTokenEncrypted = encryptSpotifyToken(tokenData.refresh_token || '');
 
         const userDoc = await UserSpotify.findOneAndUpdate(
             { userId: stateUserId },
             {
-                spotifyId: profile.id || '',
-                displayName: profile.display_name || profile.id || 'Spotify User',
-                profileUrl: profile.external_urls?.spotify || `https://open.spotify.com/user/${profile.id}`,
-                avatarUrl: profile.images?.[0]?.url || '',
-                accessToken: tokenData.access_token,
-                refreshToken: tokenData.refresh_token || '',
-                tokenExpiresAt: expiresAt,
-                updatedAt: new Date()
+                $set: {
+                    spotifyId: profile.id,
+                    displayName: profile.display_name || profile.id || 'Spotify User',
+                    profileUrl: profile.external_urls?.spotify || `https://open.spotify.com/user/${profile.id}`,
+                    avatarUrl: profile.images?.[0]?.url || '',
+                    accessTokenEncrypted,
+                    refreshTokenEncrypted,
+                    accessToken: '',
+                    refreshToken: '',
+                    tokenExpiresAt: expiresAt,
+                    updatedAt: new Date()
+                }
             },
             { upsert: true, new: true }
         );
@@ -113,8 +155,10 @@ class SpotifyManager {
     }
 
     async refreshUserToken(userDoc) {
-        if (!userDoc || !userDoc.refreshToken) return null;
+        if (!userDoc) return null;
         try {
+            const refreshToken = readSpotifyToken(userDoc, 'refreshToken');
+            if (!refreshToken) return null;
             const creds = Buffer.from(`${SPOTIFY_CLIENT_ID}:${SPOTIFY_CLIENT_SECRET}`).toString('base64');
             const res = await fetch('https://accounts.spotify.com/api/token', {
                 method: 'POST',
@@ -124,16 +168,18 @@ class SpotifyManager {
                 },
                 body: new URLSearchParams({
                     grant_type: 'refresh_token',
-                    refresh_token: userDoc.refreshToken
+                    refresh_token: refreshToken
                 }).toString()
             });
-            const data = await res.json();
-            if (data.access_token) {
-                userDoc.accessToken = data.access_token;
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.access_token) {
+                userDoc.accessTokenEncrypted = encryptSpotifyToken(data.access_token);
+                userDoc.refreshTokenEncrypted = encryptSpotifyToken(data.refresh_token || refreshToken);
+                userDoc.accessToken = '';
+                userDoc.refreshToken = '';
                 userDoc.tokenExpiresAt = new Date(Date.now() + ((data.expires_in || 3600) * 1000));
-                if (data.refresh_token) userDoc.refreshToken = data.refresh_token;
                 await userDoc.save();
-                return userDoc.accessToken;
+                return data.access_token;
             }
         } catch (e) {
             console.warn('⚠️ [SpotifyManager] Refresh token failed:', e.message);
@@ -265,7 +311,7 @@ class SpotifyManager {
     async getUserPlaylists(userId) {
         const userDoc = await UserSpotify.findOne({ userId });
         const result = {
-            isLinked: Boolean(userDoc && userDoc.accessToken),
+            isLinked: Boolean(userDoc && (userDoc.accessTokenEncrypted || userDoc.accessToken)),
             displayName: userDoc?.displayName || '',
             profileUrl: userDoc?.profileUrl || '',
             avatarUrl: userDoc?.avatarUrl || '',
@@ -274,8 +320,10 @@ class SpotifyManager {
         };
 
         // If user linked via OAuth, fetch live Spotify account playlists
-        if (userDoc && userDoc.accessToken) {
-            let token = userDoc.accessToken;
+        if (userDoc && (userDoc.accessTokenEncrypted || userDoc.accessToken)) {
+            let token = readSpotifyToken(userDoc, 'accessToken');
+            // Existing plaintext records are encrypted and cleared on first use.
+            await migrateLegacySpotifyTokens(userDoc);
             if (userDoc.tokenExpiresAt && new Date() >= userDoc.tokenExpiresAt) {
                 token = await this.refreshUserToken(userDoc);
             }

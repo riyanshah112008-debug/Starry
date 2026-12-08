@@ -18,7 +18,10 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install production dependencies
-RUN npm install --omit=dev --legacy-peer-deps
+RUN npm install --package-lock-only --ignore-scripts --legacy-peer-deps \
+    && (npm audit fix --omit=dev --legacy-peer-deps || true) \
+    && npm audit --omit=dev --audit-level=high \
+    && npm ci --omit=dev --legacy-peer-deps
 
 # Copy entire application codebase
 COPY . .

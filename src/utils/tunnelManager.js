@@ -1,137 +1,58 @@
-// ==========================================
-// 🌐 STARRY PUBLIC URL MANAGER
-// Render provides a public URL itself; localtunnel is only for local hosting.
-// ==========================================
-const localtunnel = require('localtunnel');
+'use strict';
 
-let activeTunnel = null;
-let publicDomainUrl = (process.env.PUBLIC_WEB_URL || '').trim().replace(/\/+$/, '') || null;
-let isConnecting = false;
-let reconnectTimer = null;
+// Render is Starry's only public application host. Do not spawn localtunnel
+// or create a second public origin from production or local startup.
+function normalizeUrl(value) {
+    return typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
+}
 
 function getRenderUrl() {
-    if (process.env.RENDER_EXTERNAL_URL) {
-        return process.env.RENDER_EXTERNAL_URL.trim().replace(/\/+$/, '');
+    const externalUrl = normalizeUrl(process.env.RENDER_EXTERNAL_URL);
+    if (externalUrl) return externalUrl;
+
+    const hostname = normalizeUrl(process.env.RENDER_EXTERNAL_HOSTNAME);
+    return hostname ? `https://${hostname}` : null;
+}
+
+async function startTunnel() {
+    const renderUrl = getRenderUrl();
+    if (renderUrl) {
+        global.PUBLIC_WEB_URL = renderUrl;
+        process.env.PUBLIC_WEB_URL = renderUrl;
+        console.log(`🌐 [Starry Public URL] Using canonical Render URL: ${renderUrl}`);
+        return renderUrl;
     }
-    if (process.env.RENDER_EXTERNAL_HOSTNAME) {
-        return `https://${process.env.RENDER_EXTERNAL_HOSTNAME.trim().replace(/\/+$/, '')}`;
+
+    const configuredUrl = normalizeUrl(process.env.CUSTOM_DOMAIN || process.env.PUBLIC_WEB_URL);
+    if (configuredUrl) {
+        global.PUBLIC_WEB_URL = configuredUrl;
+        return configuredUrl;
     }
+
+    console.warn('ℹ️ [Starry Public URL] No public host configured. Starry will not create a second local tunnel.');
     return null;
-}
-
-async function startTunnel(port = 10000) {
-    // Do not create a second public tunnel in Render. It can fail/reconnect
-    // indefinitely and can accidentally override the canonical OAuth URL.
-    if (process.env.RENDER === 'true' || process.env.RENDER === '1' || getRenderUrl()) {
-        if (reconnectTimer) {
-            clearTimeout(reconnectTimer);
-            reconnectTimer = null;
-        }
-        if (activeTunnel) {
-            try { activeTunnel.close(); } catch (_) {}
-            activeTunnel = null;
-        }
-
-        const renderUrl = getRenderUrl();
-        if (renderUrl) {
-            publicDomainUrl = renderUrl;
-            global.PUBLIC_WEB_URL = renderUrl;
-            process.env.PUBLIC_WEB_URL = renderUrl;
-            console.log(`🌐 [Starry Public URL] Using Render URL: ${renderUrl}`);
-            return renderUrl;
-        }
-
-        console.warn('ℹ️ [Starry Public URL] Render detected; waiting for RENDER_EXTERNAL_URL. Localtunnel is disabled.');
-        return null;
-    }
-
-    if (isConnecting) return publicDomainUrl;
-    isConnecting = true;
-
-    if (reconnectTimer) {
-        clearTimeout(reconnectTimer);
-        reconnectTimer = null;
-    }
-
-    try {
-        if (activeTunnel) {
-            try { activeTunnel.close(); } catch (_) {}
-            activeTunnel = null;
-        }
-
-        activeTunnel = await localtunnel({
-            port,
-            subdomain: 'starry-bot'
-        });
-
-        publicDomainUrl = activeTunnel.url;
-        global.PUBLIC_WEB_URL = publicDomainUrl;
-        process.env.PUBLIC_WEB_URL = publicDomainUrl;
-        isConnecting = false;
-
-        console.log(`🌐 [Starry Public Domain] Live local tunnel: ${publicDomainUrl}`);
-
-        activeTunnel.on('close', () => scheduleReconnect(port, 10000));
-        activeTunnel.on('error', () => scheduleReconnect(port, 15000));
-        return publicDomainUrl;
-    } catch (error) {
-        try {
-            activeTunnel = await localtunnel({ port });
-            publicDomainUrl = activeTunnel.url;
-            global.PUBLIC_WEB_URL = publicDomainUrl;
-            process.env.PUBLIC_WEB_URL = publicDomainUrl;
-            isConnecting = false;
-            console.log(`🌐 [Starry Public Domain Fallback]: ${publicDomainUrl}`);
-            activeTunnel.on('close', () => scheduleReconnect(port, 10000));
-            activeTunnel.on('error', () => scheduleReconnect(port, 15000));
-            return publicDomainUrl;
-        } catch (fallbackError) {
-            isConnecting = false;
-            scheduleReconnect(port, 20000);
-            console.warn('⚠️ [Starry Public URL] Localtunnel unavailable; will retry:', fallbackError.message);
-            return null;
-        }
-    }
-}
-
-function scheduleReconnect(port, delayMs) {
-    if (reconnectTimer || process.env.RENDER === 'true' || process.env.RENDER === '1' || getRenderUrl()) return;
-    reconnectTimer = setTimeout(() => {
-        reconnectTimer = null;
-        startTunnel(port).catch(error => {
-            console.warn('⚠️ [Starry Public URL] Reconnect failed:', error.message);
-        });
-    }, delayMs);
 }
 
 function getPublicUrl() {
-    // Backend-facing URL overrides. PUBLIC_URL is intentionally excluded because
-    // it identifies the Firebase website, not the Render API/OAuth callback host.
-    for (const key of ['VERIFY_URL', 'PUBLIC_VERIFY_URL', 'CUSTOM_DOMAIN', 'GG_DOMAIN']) {
-        const value = process.env[key];
-        if (value && value.trim()) return value.trim().replace(/\/+$/, '');
+    const candidates = [
+        normalizeUrl(process.env.VERIFY_URL),
+        normalizeUrl(process.env.PUBLIC_VERIFY_URL),
+        normalizeUrl(process.env.CUSTOM_DOMAIN)
+    ];
+    for (const value of candidates) {
+        if (value) return value;
     }
 
-    // Render is the canonical public host for Express routes and OAuth callbacks.
     const renderUrl = getRenderUrl();
     if (renderUrl) return renderUrl;
 
-    if (global.PUBLIC_WEB_URL && typeof global.PUBLIC_WEB_URL === 'string' &&
-        !global.PUBLIC_WEB_URL.includes('localhost') && !global.PUBLIC_WEB_URL.includes('127.0.0.1')) {
-        return global.PUBLIC_WEB_URL.trim().replace(/\/+$/, '');
-    }
-    if (process.env.PUBLIC_WEB_URL && typeof process.env.PUBLIC_WEB_URL === 'string' &&
-        !process.env.PUBLIC_WEB_URL.includes('localhost') && !process.env.PUBLIC_WEB_URL.includes('127.0.0.1')) {
-        return process.env.PUBLIC_WEB_URL.trim().replace(/\/+$/, '');
-    }
+    const globalUrl = normalizeUrl(global.PUBLIC_WEB_URL);
+    if (globalUrl && !/localhost|127\.0\.0\.1/i.test(globalUrl)) return globalUrl;
 
-    if (publicDomainUrl && !publicDomainUrl.includes('localhost') && !publicDomainUrl.includes('127.0.0.1')) {
-        return publicDomainUrl;
-    }
+    const publicUrl = normalizeUrl(process.env.PUBLIC_WEB_URL);
+    if (publicUrl && !/localhost|127\.0\.0\.1/i.test(publicUrl)) return publicUrl;
+
     return null;
 }
 
-module.exports = {
-    startTunnel,
-    getPublicUrl
-};
+module.exports = { startTunnel, getPublicUrl };

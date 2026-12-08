@@ -1,93 +1,71 @@
 (() => {
 "use strict";
-// Backend service for the website (Render). Can be overridden per page via window.STARRY_BACKEND_URL.
-const RENDER_BACKEND=(window.STARRY_BACKEND_URL||"https://starry-il8g.onrender.com").replace(/\/+$/,"");
-const isRenderBackend=/(^|\.)onrender\.com$/i.test(location.hostname);
-// Use the Render API from Firebase Hosting and all Firebase custom domains.
-const backendOrigin=isRenderBackend&&!window.STARRY_BACKEND_URL?location.origin:RENDER_BACKEND;
-const sessionKey="starry_dashboard_session";
-const nativeFetch=window.fetch.bind(window);
-let sessionHandoffPromise=Promise.resolve();
 
-function safeGet(storageName,key){try{return window[storageName].getItem(key)}catch(_){return null}}
-function safeSet(storageName,key,value){try{window[storageName].setItem(key,value);return true}catch(_){return false}}
-function safeRemove(storageName,key){try{window[storageName].removeItem(key)}catch(_){}}
-function getStoredSession(){return safeGet("localStorage",sessionKey)||safeGet("sessionStorage",sessionKey)}
-function storeSession(token){
- const tabSaved=safeSet("sessionStorage",sessionKey,token);
- const durableSaved=safeSet("localStorage",sessionKey,token);
- if(!durableSaved)safeRemove("localStorage",sessionKey);
- return durableSaved||tabSaved
+// Retire the old Firebase Hosting website URL. It remains a compatibility
+// entry point only; every page and API now runs on the canonical Render origin.
+const canonicalOrigin = "https://starry-il8g.onrender.com";
+const legacyHosts = new Set([
+  "manager-bot-96c07.web.app",
+  "manager-bot-96c07.firebaseapp.com"
+]);
+if (legacyHosts.has(location.hostname.toLowerCase())) {
+  window.location.replace(canonicalOrigin + location.pathname + location.search + location.hash);
+  return;
 }
-function clearStoredSession(){safeRemove("localStorage",sessionKey);safeRemove("sessionStorage",sessionKey)}
 
-(function captureOneTimeHandoff(){
- let params;
- try{params=new URLSearchParams(window.location.hash.startsWith("#")?window.location.hash.slice(1):"")}catch(_){return}
- if(!params.has("handoff"))return;
- const code=params.get("handoff")||"";
- params.delete("handoff");
- const cleanHash=params.toString();
- try{
-  window.history.replaceState(window.history.state,document.title,
-   window.location.pathname+window.location.search+(cleanHash?"#"+cleanHash:""));
- }catch(_){}
- let handoffFailed=false;
- sessionHandoffPromise=nativeFetch(backendOrigin+"/auth/exchange",{
-  method:"POST",
-  headers:{"Content-Type":"application/json","Accept":"application/json"},
-  body:JSON.stringify({code}),
-  cache:"no-store",
-  redirect:"error"
- }).then(async response=>{
-  if(!response.ok)throw new Error("OAuth handoff exchange rejected");
-  const payload=await response.json();
-  if(!payload||payload.success!==true||typeof payload.sessionToken!=="string"||!payload.sessionToken){
-   throw new Error("OAuth handoff response was invalid");
+// Starry is served from one canonical Render origin. The browser session is
+// an HttpOnly cookie; this bridge never reads, stores or attaches auth tokens.
+const nativeFetch = window.fetch.bind(window);
+const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const backendPath = path => path.startsWith("/api/") || path.startsWith("/auth/") ||
+  path === "/setup" || path.startsWith("/verify") || path === "/vote" ||
+  path === "/health" || path === "/ping";
+
+function csrfCookieName() {
+  return location.protocol === "https:" ? "__Host-starry_csrf" : "starry_csrf";
+}
+
+function readCsrfCookie() {
+  const name = csrfCookieName();
+  for (const part of document.cookie.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator < 0 || part.slice(0, separator).trim() !== name) continue;
+    try { return decodeURIComponent(part.slice(separator + 1).trim()); } catch (_) { return ""; }
   }
-  if(!storeSession(payload.sessionToken))throw new Error("Browser session storage is unavailable");
- }).catch(error=>{
-  handoffFailed=true;
-  clearStoredSession();
-  console.error("Starry sign-in handoff failed:",error&&error.message?error.message:"unknown error");
- });
- // The OAuth callback returns to dashboard.html. Complete the one-time exchange
- // before returning to the public homepage, where profile state is rendered.
- if(window.location.pathname.endsWith("/dashboard.html")){
-  sessionHandoffPromise.then(()=>{
-   window.location.replace(handoffFailed?"/?error=session_exchange_failed":"/");
-  });
- }
-})();
+  return "";
+}
 
-function isBackendPath(pathname){return pathname.startsWith("/api/")||pathname.startsWith("/auth/")||pathname==="/setup"||pathname.startsWith("/verify")||pathname==="/vote"||pathname==="/health"||pathname==="/ping"}
-window.fetch=function(input,init){
- let rawUrl=typeof input==="string"?input:(input instanceof URL?input.href:input.url),parsed;
- try{parsed=new URL(rawUrl,location.href)}catch(_){return nativeFetch(input,init)}
- if(parsed.origin!==location.origin||!isBackendPath(parsed.pathname))return nativeFetch(input,init);
- const target=backendOrigin+parsed.pathname+parsed.search+parsed.hash;
- return sessionHandoffPromise.then(()=>{
-  const headers=new Headers((init&&init.headers)||(input instanceof Request?input.headers:undefined));
-  const token=getStoredSession();if(token)headers.set("Authorization","Bearer "+token);
-  const requestInput=input instanceof Request?new Request(target,input):target;
-  return nativeFetch(requestInput,{...(init||{}),headers,mode:"cors",cache:parsed.pathname==="/auth/exchange"?"no-store":(init&&init.cache)});
- }).then(response=>{
-  // Only a failed canonical session check may invalidate the saved login.
-  if(response.status===401&&parsed.pathname==="/auth/user")clearStoredSession();
-  if(parsed.pathname==="/auth/logout"&&response.ok)clearStoredSession();
-  if(parsed.pathname==="/auth/user"&&response.ok)response.clone().json().then(data=>{if(data&&data.authenticated===false)clearStoredSession()}).catch(()=>{});
-  return response
- })
+// Remove bearer credentials saved by legacy builds. Preferences such as the
+// selected server remain untouched; they are not authentication credentials.
+for (const key of ["starry_dashboard_session", "starryboard_token"]) {
+  try { localStorage.removeItem(key); } catch (_) {}
+  try { sessionStorage.removeItem(key); } catch (_) {}
+}
+
+window.fetch = function(input, init = {}) {
+  let rawUrl;
+  try {
+    rawUrl = typeof input === "string" ? input : (input instanceof URL ? input.href : input.url);
+    const parsed = new URL(rawUrl, location.href);
+    if (parsed.origin !== location.origin || !backendPath(parsed.pathname)) {
+      return nativeFetch(input, init);
+    }
+
+    const requestMethod = String(init.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+    const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+    if (unsafeMethods.has(requestMethod)) {
+      const csrf = readCsrfCookie();
+      if (csrf) headers.set("X-CSRF-Token", csrf);
+    }
+
+    return nativeFetch(input, {
+      ...init,
+      headers,
+      credentials: "same-origin",
+      cache: init.cache || "no-store"
+    });
+  } catch (error) {
+    return Promise.reject(error);
+  }
 };
-function rewriteBackendLinks(root){(root||document).querySelectorAll("a[href], form[action]").forEach(element=>{
- const attr=element.tagName==="FORM"?"action":"href",value=element.getAttribute(attr);if(!value||!value.startsWith("/"))return;
- const parsed=new URL(value,location.origin);
- if(isBackendPath(parsed.pathname))element.setAttribute(attr,backendOrigin+parsed.pathname+parsed.search+parsed.hash)
-})}
-document.addEventListener("DOMContentLoaded",()=>rewriteBackendLinks());
-document.addEventListener("click",event=>{
- const link=event.target.closest&&event.target.closest("a[href]");if(!link)return;
- const parsed=new URL(link.href,location.href);
- if(parsed.origin===location.origin&&isBackendPath(parsed.pathname)){event.preventDefault();location.href=backendOrigin+parsed.pathname+parsed.search+parsed.hash}
-},true);
 })();
