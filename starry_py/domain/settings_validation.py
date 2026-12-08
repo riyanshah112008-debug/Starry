@@ -123,6 +123,7 @@ def _validate_string(value: Any, path: str, guild: Any) -> str:
         "logChannelId",
         "transcriptsChannel",
         "panelChannelId",
+        "categoryId",
     }:
         _validate_channel(normalized, path, guild)
     elif key in {"color", "roleColor"} and normalized:
