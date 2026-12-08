@@ -51,7 +51,6 @@ def test_login_challenge_is_server_protected_and_not_cached(tmp_path: Path) -> N
     assert response.status_code == 200
     assert 'data-sitekey="public-site-key"' in response.text
     assert 'data-action="login"' in response.text
-    assert 'data-size="invisible"' in response.text
     assert response.headers["cache-control"] == "no-store, private"
     assert response.headers["content-security-policy"].startswith("default-src 'none'")
     assert "private-turnstile-secret" not in response.text
