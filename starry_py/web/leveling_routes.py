@@ -398,19 +398,35 @@ def create_leveling_router(settings: Settings) -> APIRouter:
                 )
             updates[key] = value
 
-        if (
-            updates.get("messageXpMin", DEFAULT_LEVEL_SETTINGS["messageXpMin"])
-            > updates.get("messageXpMax", DEFAULT_LEVEL_SETTINGS["messageXpMax"])
-        ):
+        if "messageXpMin" in body or "messageXpMax" in body:
             try:
                 current = await request.app.state.mongo.level_settings.find_one(
                     {"guildId": guild_id}
                 )
-            except Exception:
-                current = None
+            except Exception as exc:
+                logger.error(
+                    "Could not read current leveling XP bounds (%s)",
+                    type(exc).__name__,
+                )
+                return _no_store(
+                    JSONResponse(
+                        {
+                            "success": False,
+                            "error": "Could not validate current leveling settings.",
+                        },
+                        status_code=503,
+                    ),
+                    private=True,
+                )
             current_settings = serialize_level_settings(guild_id, current)
-            effective_min = updates.get("messageXpMin", current_settings["messageXpMin"])
-            effective_max = updates.get("messageXpMax", current_settings["messageXpMax"])
+            effective_min = updates.get(
+                "messageXpMin",
+                current_settings["messageXpMin"],
+            )
+            effective_max = updates.get(
+                "messageXpMax",
+                current_settings["messageXpMax"],
+            )
             if effective_max < effective_min:
                 return _no_store(
                     JSONResponse(
