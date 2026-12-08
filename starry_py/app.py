@@ -23,6 +23,7 @@ from starry_py.web.dashboard_routes import create_dashboard_router
 from starry_py.web.settings_routes import create_settings_router
 from starry_py.web.leveling_routes import create_leveling_router
 from starry_py.web.premium_routes import create_premium_router
+from starry_py.web.spotify_routes import create_spotify_router
 
 logger = logging.getLogger(__name__)
 
@@ -134,6 +135,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(create_settings_router(runtime_settings))
     application.include_router(create_leveling_router(runtime_settings))
     application.include_router(create_premium_router(runtime_settings))
+    application.include_router(create_spotify_router(runtime_settings))
 
     @application.get("/health", include_in_schema=False)
     @application.get("/ping", include_in_schema=False)
