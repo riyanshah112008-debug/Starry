@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
@@ -139,7 +139,9 @@ class FakeSpotifyHttpClient:
         )
 
 
-def _client(tmp_path: Path) -> tuple[TestClient, FakeSpotifyStateCollection, FakeSpotifyUserCollection]:
+def _client(
+    tmp_path: Path,
+) -> tuple[TestClient, FakeSpotifyStateCollection, FakeSpotifyUserCollection]:
     states = FakeSpotifyStateCollection()
     users = FakeSpotifyUserCollection()
     application = create_app(
