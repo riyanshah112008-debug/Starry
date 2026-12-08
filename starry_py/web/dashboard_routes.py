@@ -1527,7 +1527,11 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                 JSONResponse(
                     {
                         "success": False,
-                        "error": f"Starry needs the {required_permission.replace('_', ' ').title()} permission in this server.",
+                        "error": (
+                            f"Starry needs the "
+                            f"{required_permission.replace('_', ' ').title()} "
+                            "permission in this server."
+                        ),
                     },
                     status_code=403,
                 ),
@@ -1570,7 +1574,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                     JSONResponse(
                         {
                             "success": False,
-                            "error": "That member's highest role is equal to or above Starry's highest role.",
+                            "error": (
+                                "That member's highest role is equal to or above "
+                                "Starry's highest role."
+                            ),
                         },
                         status_code=403,
                     ),
@@ -1611,7 +1618,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                         JSONResponse(
                             {
                                 "success": False,
-                                "error": "Timeout duration must be a whole number from 1 to 40,320 minutes.",
+                                "error": (
+                                    "Timeout duration must be a whole number from "
+                                    "1 to 40,320 minutes."
+                                ),
                             },
                             status_code=400,
                         ),
@@ -1644,7 +1654,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                         JSONResponse(
                             {
                                 "success": False,
-                                "error": "Choose a normal role below Starry's highest role in this server.",
+                                "error": (
+                                    "Choose a normal role below Starry's highest role "
+                                    "in this server."
+                                ),
                             },
                             status_code=400,
                         ),
@@ -1668,7 +1681,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                 ):
                     return _no_store(
                         JSONResponse(
-                            {"success": False, "error": "Nickname must be text with at most 32 characters."},
+                            {
+                                "success": False,
+                                "error": "Nickname must be text with at most 32 characters.",
+                            },
                             status_code=400,
                         ),
                         private=True,
@@ -1684,7 +1700,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                 JSONResponse(
                     {
                         "success": False,
-                        "error": "Discord denied this action. Check the bot's permissions and role hierarchy.",
+                        "error": (
+                            "Discord denied this action. Check the bot's permissions "
+                            "and role hierarchy."
+                        ),
                     },
                     status_code=403,
                 ),
@@ -1702,7 +1721,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
             logger.error("Moderation API call failed (Discord status %s)", exc.status)
             return _no_store(
                 JSONResponse(
-                    {"success": False, "error": "Discord could not complete this moderation action."},
+                    {
+                        "success": False,
+                        "error": "Discord could not complete this moderation action.",
+                    },
                     status_code=502,
                 ),
                 private=True,
