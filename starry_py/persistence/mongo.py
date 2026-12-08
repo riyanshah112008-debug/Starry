@@ -46,6 +46,8 @@ class MongooseCollectionNames:
     turnstile_token_receipts: str = "turnstiletokensreceipts"
     audit_events: str = "auditevents"
     welcome_settings: str = "welcomesettings"
+    server_settings: str = "serversettings"
+    premium_guilds: str = "premiumguilds"
 
 
 def database_name_from_uri(uri: str) -> str | None:
@@ -175,6 +177,14 @@ class MongoRuntime:
     @property
     def welcome_settings(self) -> Any:
         return self.collection(self.collection_names.welcome_settings)
+
+    @property
+    def server_settings(self) -> Any:
+        return self.collection(self.collection_names.server_settings)
+
+    @property
+    def premium_guilds(self) -> Any:
+        return self.collection(self.collection_names.premium_guilds)
 
     async def close(self) -> None:
         if not self._closed:
