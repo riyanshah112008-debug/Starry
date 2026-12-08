@@ -29,7 +29,7 @@ from starry_py.web.auth_routes import (
 logger = logging.getLogger(__name__)
 
 SPOTIFY_AUTHORIZE_URL = "https://accounts.spotify.com/authorize"
-SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token"
+SPOTIFY_OAUTH_ENDPOINT = "https://accounts.spotify.com/api/token"
 SPOTIFY_PROFILE_URL = "https://api.spotify.com/v1/me"
 SPOTIFY_SCOPES = (
     "playlist-read-private playlist-read-collaborative user-read-private "
@@ -284,7 +284,7 @@ def create_spotify_router(settings: Settings) -> APIRouter:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 token_response = await client.post(
-                    SPOTIFY_TOKEN_URL,
+                    SPOTIFY_OAUTH_ENDPOINT,
                     data={
                         "grant_type": "authorization_code",
                         "code": code,

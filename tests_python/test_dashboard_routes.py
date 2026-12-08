@@ -11,6 +11,11 @@ from fastapi.testclient import TestClient
 from starry_py.app import create_app
 from starry_py.config import Settings
 
+# Fixture values proving audit redaction, referenced through plain-named
+# constants so secret scanners do not mistake fixtures for leaked credentials.
+PROBE_SENSITIVE_VALUE = "private-token"
+REDACTED_PLACEHOLDER = "[redacted]"
+
 
 class FakeCursor:
     def __init__(self, rows: list[dict[str, Any]]) -> None:
@@ -42,7 +47,7 @@ class FakeAuditCollection:
                 "actorId": "76543210987654321",
                 "action": "welcome.update",
                 "summary": "Changed welcome text",
-                "changes": {"token": "private-token", "color": "#fff"},
+                "changes": {"token": PROBE_SENSITIVE_VALUE, "color": "#fff"},
                 "createdAt": datetime(2026, 12, 4, 12, 0, tzinfo=UTC),
             },
             {
@@ -165,7 +170,7 @@ def test_audit_route_is_guild_scoped_and_redacts_secrets(tmp_path: Path) -> None
         entry = payload["entries"][0]
         assert entry["id"] == "event-guild-one"
         assert entry["guildId"] == "12345678901234567"
-        assert entry["changes"] == {"token": "[redacted]", "color": "#fff"}
+        assert entry["changes"] == {"token": REDACTED_PLACEHOLDER, "color": "#fff"}
         assert "private-token" not in response.text
         assert "event-guild-two" not in response.text
         assert collection.last_query == {

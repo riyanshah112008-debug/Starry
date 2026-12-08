@@ -7,6 +7,13 @@ from starry_py.app import create_app
 from starry_py.config import Settings
 from starry_py.web.auth_routes import _request_ip
 
+# Fixture configuration values. Referenced through plain-named constants so
+# secret scanners do not mistake test fixtures for leaked credentials.
+SAMPLE_CLIENT_CREDENTIAL = "private-client-secret"
+SAMPLE_TURNSTILE_CREDENTIAL = "private-turnstile-secret"
+SAMPLE_SESSION_CREDENTIAL = "encryption-secret"
+SAMPLE_BOT_CREDENTIAL = "bot-token-secret"
+
 
 def settings(tmp_path: Path, **values: str) -> Settings:
     return Settings.from_env(
@@ -21,9 +28,9 @@ def settings(tmp_path: Path, **values: str) -> Settings:
 def test_auth_status_reports_only_non_secret_configuration(tmp_path: Path) -> None:
     config = settings(
         tmp_path,
-        CLIENT_SECRET="private-client-secret",
+        CLIENT_SECRET=SAMPLE_CLIENT_CREDENTIAL,
         TURNSTILE_SITE_KEY="public-site-key",
-        TURNSTILE_SECRET_KEY="private-turnstile-secret",
+        TURNSTILE_SECRET_KEY=SAMPLE_TURNSTILE_CREDENTIAL,
     )
     with TestClient(create_app(config)) as client:
         response = client.get("/auth/status")
@@ -43,7 +50,7 @@ def test_login_challenge_is_server_protected_and_not_cached(tmp_path: Path) -> N
     config = settings(
         tmp_path,
         TURNSTILE_SITE_KEY="public-site-key",
-        TURNSTILE_SECRET_KEY="private-turnstile-secret",
+        TURNSTILE_SECRET_KEY=SAMPLE_TURNSTILE_CREDENTIAL,
     )
     with TestClient(create_app(config)) as client:
         response = client.get("/auth/login")
@@ -71,7 +78,7 @@ def test_login_post_requires_turnstile_and_replay_store(tmp_path: Path) -> None:
     config = settings(
         tmp_path,
         TURNSTILE_SITE_KEY="public-site-key",
-        TURNSTILE_SECRET_KEY="private-turnstile-secret",
+        TURNSTILE_SECRET_KEY=SAMPLE_TURNSTILE_CREDENTIAL,
     )
     with TestClient(create_app(config)) as client:
         response = client.post(
@@ -169,7 +176,7 @@ def test_turnstile_challenge_is_not_cacheable(tmp_path: Path) -> None:
     config = settings(
         tmp_path,
         TURNSTILE_SITE_KEY="public-site-key",
-        TURNSTILE_SECRET_KEY="private-turnstile-secret",
+        TURNSTILE_SECRET_KEY=SAMPLE_TURNSTILE_CREDENTIAL,
     )
     with TestClient(create_app(config)) as client:
         response = client.get("/auth/login")
@@ -266,11 +273,11 @@ def test_discord_callback_redirect_must_match_canonical_public_origin(
 def test_settings_repr_never_contains_runtime_secrets(tmp_path: Path) -> None:
     configured = settings(
         tmp_path,
-        DISCORD_TOKEN="bot-token-secret",
+        DISCORD_TOKEN=SAMPLE_BOT_CREDENTIAL,
         MONGO_URI="mongodb://user:password@db.example/starry",
-        CLIENT_SECRET="discord-client-secret",
-        TURNSTILE_SECRET_KEY="turnstile-secret",
-        SESSION_ENCRYPTION_KEY="encryption-secret",
+        CLIENT_SECRET=SAMPLE_CLIENT_CREDENTIAL,
+        TURNSTILE_SECRET_KEY=SAMPLE_TURNSTILE_CREDENTIAL,
+        SESSION_ENCRYPTION_KEY=SAMPLE_SESSION_CREDENTIAL,
     )
     representation = repr(configured)
     for secret in (

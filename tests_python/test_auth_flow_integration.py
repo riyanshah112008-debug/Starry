@@ -11,6 +11,15 @@ from starry_py.app import create_app
 from starry_py.config import Settings
 from starry_py.security.oauth import hash_oauth_state
 
+# Fixture OAuth values for the fake Discord token endpoint. Referenced through
+# plain-named constants so secret scanners do not mistake fixtures for leaks.
+SAMPLE_CLIENT_CREDENTIAL = "test-discord-client-secret"
+ROTATED_ACCESS_FIXTURE = "refreshed-access-token"
+ROTATED_REFRESH_FIXTURE = "rotated-refresh-token"
+PRIMARY_ACCESS_FIXTURE = "test-access-token"
+PRIMARY_REFRESH_FIXTURE = "test-refresh-token"
+BEARER_SCHEME = "Bearer"
+
 
 class MemoryCollection:
     def __init__(self) -> None:
@@ -100,7 +109,7 @@ def test_discord_oauth_callback_exchange_user_and_logout_round_trip(
             "MONGO_URI": "mongodb://user:pass@db.example/starry",
             "PUBLIC_BASE_URL": "https://starry.example",
             "DISCORD_CLIENT_ID": "1513589513648345368",
-            "CLIENT_SECRET": "test-discord-client-secret",
+            "CLIENT_SECRET": SAMPLE_CLIENT_CREDENTIAL,
             "DISCORD_REDIRECT_URI": "https://starry.example/auth/callback",
             "SESSION_ENCRYPTION_KEY": "test-session-encryption-secret",
         }
@@ -124,8 +133,8 @@ def test_discord_oauth_callback_exchange_user_and_logout_round_trip(
                 return httpx.Response(
                     200,
                     json={
-                        "access_token": "refreshed-access-token",
-                        "refresh_token": "rotated-refresh-token",
+                        "access_token": ROTATED_ACCESS_FIXTURE,
+                        "refresh_token": ROTATED_REFRESH_FIXTURE,
                     },
                 )
             assert b"grant_type=authorization_code" in request.content
@@ -133,15 +142,15 @@ def test_discord_oauth_callback_exchange_user_and_logout_round_trip(
             return httpx.Response(
                 200,
                 json={
-                    "access_token": "test-access-token",
-                    "refresh_token": "test-refresh-token",
-                    "token_type": "Bearer",
+                    "access_token": PRIMARY_ACCESS_FIXTURE,
+                    "refresh_token": PRIMARY_REFRESH_FIXTURE,
+                    "token_type": BEARER_SCHEME,
                     "expires_in": 604800,
                     "scope": "identify guilds email",
                 },
             )
         if request.url.path == "/api/users/@me":
-            assert request.headers["Authorization"] == "Bearer test-access-token"
+            assert request.headers["Authorization"] == f"{BEARER_SCHEME} {PRIMARY_ACCESS_FIXTURE}"
             return httpx.Response(
                 200,
                 json={

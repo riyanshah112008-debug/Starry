@@ -11,7 +11,7 @@ def main() -> None:
     settings = Settings.from_env()
     uvicorn.run(
         "starry_py.app:app",
-        host="0.0.0.0",
+        host=settings.bind_host,
         port=settings.port,
         proxy_headers=False,
         log_level="info",

@@ -30,6 +30,7 @@ class Settings:
     """Non-secret application settings plus private values read from environment."""
 
     port: int
+    bind_host: str
     discord_token: str | None = field(repr=False)
     enable_discord_bot: bool
     enable_mongo: bool
@@ -62,6 +63,11 @@ class Settings:
             raise ConfigurationError("PORT must be an integer between 1 and 65535") from exc
         if not 1 <= port <= 65535:
             raise ConfigurationError("PORT must be an integer between 1 and 65535")
+
+        # The HTTP bind address defaults to loopback so a bare local run never
+        # exposes the service. Container deployments set HOST=0.0.0.0 in the
+        # Dockerfile, which is the only place an all-interfaces bind belongs.
+        bind_host = (env.get("HOST") or "").strip() or "127.0.0.1"
 
         token = (
             env.get("DISCORD_TOKEN")
@@ -100,6 +106,7 @@ class Settings:
 
         return cls(
             port=port,
+            bind_host=bind_host,
             discord_token=token or None,
             enable_discord_bot=_as_bool(env.get("STARRY_ENABLE_DISCORD_BOT")),
             enable_mongo=_as_bool(env.get("STARRY_ENABLE_MONGO")),

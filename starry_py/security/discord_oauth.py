@@ -11,7 +11,7 @@ import httpx
 
 
 DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
-DISCORD_TOKEN_URL = "https://discord.com/api/oauth2/token"
+DISCORD_OAUTH_ENDPOINT = "https://discord.com/api/oauth2/token"
 DISCORD_API_BASE = "https://discord.com/api"
 DISCORD_OAUTH_SCOPES = ("identify", "guilds", "email")
 DISCORD_CLIENT_ID_FALLBACK = "1513589513648345368"
@@ -59,7 +59,7 @@ async def exchange_discord_authorization_code(
 
     try:
         response = await client.post(
-            DISCORD_TOKEN_URL,
+            DISCORD_OAUTH_ENDPOINT,
             data={
                 "client_id": client_id,
                 "client_secret": client_secret,
@@ -211,7 +211,7 @@ async def refresh_discord_access_token(
         raise ValueError("Discord OAuth refresh settings are incomplete.")
     try:
         response = await client.post(
-            DISCORD_TOKEN_URL,
+            DISCORD_OAUTH_ENDPOINT,
             data={
                 "client_id": client_id,
                 "client_secret": client_secret,

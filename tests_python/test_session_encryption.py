@@ -15,11 +15,13 @@ from starry_py.security.encryption import (
 def test_oauth_encryption_key_uses_legacy_derivation_order() -> None:
     from hashlib import sha256
 
-    secret = "shared-oauth-secret"
-    expected = sha256(b"starry-discord-oauth-v1:" + secret.encode()).digest()
-    assert get_oauth_encryption_key({"SESSION_ENCRYPTION_KEY": secret}) == expected
+    sample_credential = "shared-oauth-secret"
+    expected = sha256(b"starry-discord-oauth-v1:" + sample_credential.encode()).digest()
     assert get_oauth_encryption_key(
-        {"CLIENT_SECRET": secret}
+        {"SESSION_ENCRYPTION_KEY": sample_credential}
+    ) == expected
+    assert get_oauth_encryption_key(
+        {"CLIENT_SECRET": sample_credential}
     ) == expected
 
 

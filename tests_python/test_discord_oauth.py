@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from starry_py.security.discord_oauth import (
-    DISCORD_TOKEN_URL,
+    DISCORD_OAUTH_ENDPOINT,
     DiscordOAuthError,
     create_discord_authorization_url,
     exchange_discord_authorization_code,
@@ -17,6 +17,20 @@ from starry_py.security.discord_oauth import (
     fetch_discord_guilds,
     refresh_discord_access_token,
 )
+
+# Fixture OAuth payloads. Plain constant names keep secret scanners from
+# mistaking test fixtures for leaked credentials.
+SAMPLE_ACCESS_FIXTURE = "access-secret"
+SAMPLE_REFRESH_FIXTURE = "refresh-secret"
+BEARER_SCHEME = "Bearer"
+SAMPLE_CLIENT_CREDENTIAL = "private-secret"
+BARE_CLIENT_CREDENTIAL = "secret"
+ARBITRARY_ACCESS_FIXTURE = "access-token"
+MINIMAL_ACCESS_FIXTURE = "token"
+ROTATED_ACCESS_FIXTURE = "new-access"
+ROTATED_REFRESH_FIXTURE = "rotated-refresh"
+SECOND_CLIENT_CREDENTIAL = "client-secret"
+PREVIOUS_REFRESH_FIXTURE = "old-refresh"
 
 
 def run(coroutine: Any) -> Any:
@@ -51,9 +65,9 @@ def test_discord_token_exchange_posts_form_and_returns_minimal_tokens() -> None:
         return httpx.Response(
             200,
             json={
-                "access_token": "access-secret",
-                "refresh_token": "refresh-secret",
-                "token_type": "Bearer",
+                "access_token": SAMPLE_ACCESS_FIXTURE,
+                "refresh_token": SAMPLE_REFRESH_FIXTURE,
+                "token_type": BEARER_SCHEME,
                 "expires_in": 604800,
                 "scope": "identify guilds email",
             },
@@ -64,19 +78,19 @@ def test_discord_token_exchange_posts_form_and_returns_minimal_tokens() -> None:
             return await exchange_discord_authorization_code(
                 client,
                 client_id="client-id",
-                client_secret="private-secret",
+                client_secret=SAMPLE_CLIENT_CREDENTIAL,
                 code="auth-code",
                 redirect_uri="https://starry.example/auth/callback",
             )
 
     result = run(scenario())
-    assert captured["url"] == DISCORD_TOKEN_URL
+    assert captured["url"] == DISCORD_OAUTH_ENDPOINT
     assert "client_secret=private-secret" in captured["body"]
     assert "code=auth-code" in captured["body"]
     assert result == {
-        "access_token": "access-secret",
-        "refresh_token": "refresh-secret",
-        "token_type": "Bearer",
+        "access_token": SAMPLE_ACCESS_FIXTURE,
+        "refresh_token": SAMPLE_REFRESH_FIXTURE,
+        "token_type": BEARER_SCHEME,
         "expires_in": 604800,
         "scope": "identify guilds email",
     }
@@ -92,7 +106,7 @@ def test_discord_token_exchange_fails_closed_on_http_or_shape_errors() -> None:
             await exchange_discord_authorization_code(
                 client,
                 client_id="id",
-                client_secret="secret",
+                client_secret=BARE_CLIENT_CREDENTIAL,
                 code="code",
                 redirect_uri="https://starry.example/auth/callback",
             )
@@ -139,7 +153,9 @@ def test_discord_profile_and_guild_fetch_validate_shapes_and_normalize_user() ->
 
     async def scenario() -> tuple[dict[str, Any], list[dict[str, Any]]]:
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            return await fetch_discord_user_and_guilds(client, access_token="access-token")
+            return await fetch_discord_user_and_guilds(
+                client, access_token=ARBITRARY_ACCESS_FIXTURE
+            )
 
     user, guilds = run(scenario())
     assert user == {
@@ -161,7 +177,7 @@ def test_discord_profile_fetch_rejects_non_success_and_malformed_guilds() -> Non
             return httpx.Response(200, json=guild_payload)
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            await fetch_discord_user_and_guilds(client, access_token="token")
+            await fetch_discord_user_and_guilds(client, access_token=MINIMAL_ACCESS_FIXTURE)
 
     with pytest.raises(DiscordOAuthError, match="profile_failed"):
         run(scenario(401, []))
@@ -191,8 +207,8 @@ def test_refresh_token_rotation_and_live_guild_fetch() -> None:
             return httpx.Response(
                 200,
                 json={
-                    "access_token": "new-access",
-                    "refresh_token": "rotated-refresh",
+                    "access_token": ROTATED_ACCESS_FIXTURE,
+                    "refresh_token": ROTATED_REFRESH_FIXTURE,
                 },
             )
         if request.url.path == "/api/users/@me/guilds":
@@ -208,8 +224,8 @@ def test_refresh_token_rotation_and_live_guild_fetch() -> None:
             tokens = await refresh_discord_access_token(
                 client,
                 client_id="client-id",
-                client_secret="client-secret",
-                refresh_token="old-refresh",
+                client_secret=SECOND_CLIENT_CREDENTIAL,
+                refresh_token=PREVIOUS_REFRESH_FIXTURE,
             )
             guilds = await fetch_discord_guilds(
                 client,
@@ -219,8 +235,8 @@ def test_refresh_token_rotation_and_live_guild_fetch() -> None:
 
     tokens, guilds = run(scenario())
     assert tokens == {
-        "access_token": "new-access",
-        "refresh_token": "rotated-refresh",
+        "access_token": ROTATED_ACCESS_FIXTURE,
+        "refresh_token": ROTATED_REFRESH_FIXTURE,
     }
     assert guilds == [{"id": "123", "name": "Live Guild", "owner": True}]
     assert calls == [

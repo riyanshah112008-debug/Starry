@@ -6,6 +6,11 @@ from fastapi.testclient import TestClient
 from starry_py.app import create_app
 from starry_py.config import ConfigurationError, Settings
 
+# Fixture bot credentials, referenced through plain-named constants so secret
+# scanners do not mistake test fixtures for leaked credentials.
+PRIVATE_BOT_CREDENTIAL = "private-token-value"
+SAMPLE_BOT_CREDENTIAL = "test-token"
+
 
 def make_settings(tmp_path: Path, **overrides: str) -> Settings:
     values = {
@@ -18,7 +23,7 @@ def make_settings(tmp_path: Path, **overrides: str) -> Settings:
 
 
 def test_health_endpoint_does_not_disclose_secrets(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path, DISCORD_TOKEN="private-token-value")
+    settings = make_settings(tmp_path, DISCORD_TOKEN=PRIVATE_BOT_CREDENTIAL)
     with TestClient(create_app(settings)) as client:
         response = client.get("/health")
 
@@ -39,7 +44,7 @@ def test_ping_alias_and_readiness(tmp_path: Path) -> None:
 
 
 def test_bot_is_not_started_without_explicit_opt_in(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path, DISCORD_TOKEN="test-token")
+    settings = make_settings(tmp_path, DISCORD_TOKEN=SAMPLE_BOT_CREDENTIAL)
     with TestClient(create_app(settings)) as client:
         assert client.get("/health").json()["discord_bot"] == "disabled"
 

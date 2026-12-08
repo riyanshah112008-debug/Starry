@@ -851,7 +851,10 @@ def create_auth_router(settings: Settings) -> APIRouter:
                 env=_encryption_env(settings),
             )
         except Exception as exc:
-            logger.warning("Stored Discord refresh token is invalid (%s)", type(exc).__name__)
+            logger.warning(
+                "Stored Discord refresh grant is no longer usable (%s)",
+                type(exc).__name__,
+            )
             refresh_token = None
         if not refresh_token:
             return _no_store(
