@@ -20,8 +20,11 @@ const UserSpotifySchema = new mongoose.Schema({
     displayName: { type: String, default: '' },
     profileUrl: { type: String, default: '' },
     avatarUrl: { type: String, default: '' },
+    // Legacy plaintext fields are retained only for one-time migration.
     accessToken: { type: String, default: '' },
     refreshToken: { type: String, default: '' },
+    accessTokenEncrypted: { type: String, default: '' },
+    refreshTokenEncrypted: { type: String, default: '' },
     tokenExpiresAt: { type: Date, default: null },
     savedPlaylists: [SavedPlaylistSchema],
     createdAt: { type: Date, default: Date.now },

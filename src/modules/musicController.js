@@ -808,8 +808,12 @@ class MusicControllerEngine {
                 const port = process.env.PORT || 10000;
                 const { getPublicUrl } = require('../utils/tunnelManager');
                 const publicUrl = getPublicUrl() || process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`;
-                const redirectUri = `${publicUrl}/api/spotify/callback`;
-                const authUrl = spotifyManager.getOAuthUrl(interaction.user.id, redirectUri);
+                const { getSpotifyRedirectUri } = require('../utils/spotifyOAuth');
+                const redirectUri = getSpotifyRedirectUri(publicUrl);
+                const SpotifyOAuthState = require('../models/SpotifyOAuthState');
+                const { issueSpotifyOAuthState } = require('../utils/spotifyOAuthState');
+                const state = await issueSpotifyOAuthState(interaction.user.id, { model: SpotifyOAuthState });
+                const authUrl = spotifyManager.getOAuthUrl(redirectUri, state);
 
                 const row = new ActionRowBuilder().addComponents(
                     new ButtonBuilder()

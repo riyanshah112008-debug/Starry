@@ -5,6 +5,7 @@
 
 require('dotenv').config();
 const { getDashboardOrigins } = require('./utils/dashboardOrigins');
+const { securityHeaders } = require('./utils/securityHeaders');
 
 // 🌐 Modern Dual-Stack Happy Eyeballs (Auto-selects working IPv4/IPv6 on mobile/cellular networks)
 const net = require('net');
@@ -55,7 +56,6 @@ const { Connectors } = require('shoukaku');
 const { Kazagumo } = require('kazagumo');
 const fs = require('fs');
 const path = require('path');
-const KazagumoSpotify = require('kazagumo-spotify');
 const { cleanToken, maskToken, verifyDiscordToken } = require('./utils/tokenSanitizer');
 
 const config = require('./config');
@@ -68,6 +68,8 @@ const app = express();
 app.set('trust proxy', process.env.RENDER === 'true' || process.env.RENDER === '1' ? 1 : false);
 const port = process.env.PORT || 10000;
 
+app.use(securityHeaders);
+
 const allowedOrigins = getDashboardOrigins();
 app.use(cors({
     origin(origin, callback) {
@@ -76,7 +78,7 @@ app.use(cors({
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Setup-Secret']
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Setup-Secret', 'X-CSRF-Token']
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true })); 
@@ -97,7 +99,30 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, '../public/index.html'));
 });
 
-app.get(['/health', '/ping'], (req, res) => res.status(200).json({ status: 'ok', uptime: process.uptime(), bot: client?.user?.tag || 'ready' }));
+// Readiness-aware health endpoint. Render restarts the container on a 503, so
+// a dead gateway or failed bootstrap is now self-healing instead of silently
+// reporting a healthy service. /ping keeps the same readiness semantics for
+// external uptime monitors; use /api/status for human-readable diagnostics.
+app.get(['/health', '/ping'], (req, res) => {
+    const { computeHealthState } = require('./utils/healthState');
+    const state = computeHealthState({
+        gatewayReady: Boolean(client && client.isReady()),
+        booting: Boolean(isBootingBot),
+        hasToken: Boolean(process.env.DISCORD_TOKEN || process.env.BOT_TOKEN || process.env.TOKEN),
+        lastError: lastBootstrapError || null,
+        uptimeMs: process.uptime() * 1000
+    });
+    const payload = {
+        status: state.status,
+        uptime: process.uptime(),
+        bot: client?.user?.tag || 'not_ready',
+        mongo: mongoose.connection?.readyState === 1 ? 'connected' : 'disconnected'
+    };
+    if (state.httpStatus !== 200 && lastBootstrapError) {
+        payload.lastError = lastBootstrapError;
+    }
+    return res.status(state.httpStatus).json(payload);
+});
 
 app.get('/api/status', (req, res) => {
     res.json({

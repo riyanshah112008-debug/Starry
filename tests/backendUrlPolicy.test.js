@@ -29,16 +29,32 @@ test('no suspended Render service URL remains in the repository', () => {
     assert.equal(matches, '', 'Stale Render URL found:\n' + matches);
 });
 
-test('the website bridge targets the new Render backend by default', () => {
-    assert.ok(
-        grepRepo(['-F', `"${NEW_RENDER_ORIGIN}"`, '--', BRIDGE_JS]),
-        'firebase-bridge.js must default to the new Render origin.'
-    );
-    assert.equal(
-        grepRepo(['-F', 'YOUR-NEW-SERVICE', '--', BRIDGE_JS]),
-        '',
-        'firebase-bridge.js must not keep a placeholder backend.'
-    );
+test('the website bridge uses same-origin cookies and never stores session tokens', () => {
+    const bridge = fs.readFileSync(BRIDGE_JS, 'utf8');
+    assert.match(bridge, /credentials:\s*"same-origin"/);
+    assert.match(bridge, /X-CSRF-Token/);
+    assert.doesNotMatch(bridge, /Authorization/);
+    assert.doesNotMatch(bridge, /localStorage\.(getItem|setItem)\(["']starry_dashboard_session/);
+    assert.doesNotMatch(bridge, /sessionStorage\.(getItem|setItem)\(["']starry_dashboard_session/);
+    assert.match(bridge, /__Host-starry_csrf/);
+});
+
+test('Spotify account linking requires auth and a one-time state instead of a caller-supplied user ID', () => {
+    const dashboard = fs.readFileSync(SERVER_JS, 'utf8');
+    const spotifyManager = fs.readFileSync('src/modules/spotifyManager.js', 'utf8');
+    assert.match(dashboard, /app\.post\('\/api\/spotify\/login', actionLimiter, requireAuth/);
+    assert.match(dashboard, /consumeSpotifyOAuthState\(state/);
+    assert.doesNotMatch(dashboard, /req\.query\.userId/);
+    assert.doesNotMatch(dashboard, /app\.get\('\/api\/spotify\/login'/);
+    assert.match(spotifyManager, /state,/);
+    assert.doesNotMatch(spotifyManager, /state:\s*userId/);
+});
+
+test('Control Center startup trusts the HttpOnly server session rather than LocalStorage', () => {
+    const workspace = fs.readFileSync(WORKSPACE_JS, 'utf8');
+    assert.match(workspace, /async function init\(\)\{shell\(\);try\{const u=await request\("\/auth\/user"\)/);
+    assert.doesNotMatch(workspace, /storageGet\("starry_dashboard_session"\)/);
+    assert.doesNotMatch(workspace, /Authorization/);
 });
 
 test('trusted dashboard origins include the new Render website origin', () => {
@@ -52,9 +68,19 @@ test('OAuth login and callback build URLs from the same backend origin', () => {
         grepRepo(['-F', 'const redirectUri = process.env.DISCORD_REDIRECT_URI || `${publicBase}/auth/callback`;', '--', SERVER_JS]),
         'Login must derive the Discord redirect_uri from the same publicBase used by the callback.'
     );
+    assert.equal(
+        grepRepo(['-E', 'res\\.redirect\\([^)]*`', '--', SERVER_JS]),
+        '',
+        'Every res.redirect in dashboardServer.js must use a string literal target: relative same-origin redirects can never become open redirects.'
+    );
     assert.ok(
-        grepRepo(['-F', 'const frontendBase = publicBase;', '--', SERVER_JS]),
-        'The Discord callback must always return to the canonical Render frontend, not a temporary hosted preview.'
+        grepRepo(['-F', "res.redirect(303, '/dashboard.html')", '--', SERVER_JS]),
+        'The OAuth callback must land the user on the same-origin dashboard.'
+    );
+    assert.equal(
+        grepRepo(['-F', ".type('html').send(", '--', SERVER_JS]),
+        '',
+        'dashboardServer.js must not assemble HTML responses (XSS sink class): redirect to a same-origin /?error= target and let the website render the message.'
     );
     assert.equal(
         grepRepo(['-F', "|| 'https://manager-bot-96c07.web.app'", '--', SERVER_JS]),
@@ -159,25 +185,21 @@ test('dynamic URLs in the dashboard shell are scheme-validated', () => {
 });
 
 
-test('OAuth session tokens are not transported in URL query strings', () => {
-    assert.equal(
-        grepRepo(['-F', 'req.query.session', '--', SERVER_JS]),
-        '',
-        'Dashboard sessions must be authenticated with a bearer token, not a URL query parameter.'
-    );
-    assert.ok(
-        grepRepo(['-F', 'dashboard.html#handoff=', '--', SERVER_JS]),
-        'The OAuth callback must use a fragment handoff code rather than putting the dashboard session in a URL query.'
-    );
-    assert.ok(
-        grepRepo(['-F', "app.post('/auth/exchange'", '--', SERVER_JS]),
-        'The backend must redeem one-time OAuth handoff codes before issuing dashboard sessions.'
-    );
+test('OAuth callback issues HttpOnly cookies without a JavaScript handoff', () => {
+    assert.equal(grepRepo(['-F', 'req.query.session', '--', SERVER_JS]), '');
+    assert.equal(grepRepo(['-F', 'dashboard.html#handoff=', '--', SERVER_JS]), '');
+    assert.equal(grepRepo(['-F', "app.post('/auth/exchange'", '--', SERVER_JS]), '');
+    assert.ok(grepRepo(['-F', 'setBrowserSessionCookies(req, res, sessionToken', '--', SERVER_JS]));
+    assert.ok(grepRepo(['-F', 'getSessionTokenFromRequest(req)', '--', SERVER_JS]));
+    const browserSession = fs.readFileSync('src/utils/browserSession.js', 'utf8');
+    assert.match(browserSession, /HttpOnly/);
+    assert.match(browserSession, /__Host-/);
+    assert.match(browserSession, /isValidBrowserCsrfRequest/);
 });
 
 
 test('OAuth callback requires and consumes a Turnstile-issued grant before token exchange', () => {
-    const dashboardServer = fs.readFileSync(path.join(REPO_ROOT, SERVER_JS), 'utf8');
+    const dashboardServer = fs.readFileSync(SERVER_JS, 'utf8');
     const grantCheck = dashboardServer.indexOf('await consumeOAuthLoginGrant(returnedState');
     const tokenExchange = dashboardServer.indexOf("fetch('https://discord.com/api/oauth2/token'");
     assert.ok(grantCheck >= 0, 'OAuth callback must consume a server-side login grant.');

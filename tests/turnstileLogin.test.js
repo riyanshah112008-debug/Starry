@@ -239,8 +239,91 @@ test('OAuth login fails closed when a server-side login grant cannot be stored',
                 redirect: 'manual'
             });
             assert.equal(response.status, 503);
-            assert.match(await response.text(), /could not start a secure sign-in session/i);
+            assert.match(await response.text(), /could not complete the security check/i);
             assert.equal(response.headers.get('location'), null);
+        });
+    } finally {
+        restore();
+    }
+});
+
+
+test('OAuth login catches an unexpected Cloudflare verifier exception without leaking tokens', async () => {
+    const restore = setTurnstileEnvironment('public-widget-key', 'private-server-secret');
+    const previousError = console.error;
+    const logged = [];
+    console.error = (...args) => logged.push(args);
+    try {
+        const app = express();
+        app.use(express.urlencoded({ extended: false }));
+        setupTurnstileLoginRoutes(app, {}, {
+            isReplayStoreReady: () => true,
+            verifier: async () => { throw new Error('simulated verifier outage'); }
+        });
+        await withServer(app, async baseUrl => {
+            const response = await fetch(baseUrl + '/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'cf-turnstile-response=do-not-log-this-token',
+                redirect: 'manual'
+            });
+            assert.equal(response.status, 503);
+            assert.match(await response.text(), /could not complete the security check/i);
+            assert.equal(response.headers.get('location'), null);
+            assert.doesNotMatch(JSON.stringify(logged), /do-not-log-this-token|private-server-secret/);
+            assert.match(JSON.stringify(logged), /cloudflare-siteverify/);
+        });
+    } finally {
+        console.error = previousError;
+        restore();
+    }
+});
+
+test('OAuth login fails closed when replay-store readiness throws', async () => {
+    const restore = setTurnstileEnvironment('public-widget-key', 'private-server-secret');
+    try {
+        const app = express();
+        app.use(express.urlencoded({ extended: false }));
+        setupTurnstileLoginRoutes(app, {}, {
+            isReplayStoreReady: () => { throw new Error('database readiness failed'); },
+            verifier: async () => ({ success: true })
+        });
+        await withServer(app, async baseUrl => {
+            const response = await fetch(baseUrl + '/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'cf-turnstile-response=verified-response-token',
+                redirect: 'manual'
+            });
+            assert.equal(response.status, 503);
+            assert.equal(response.headers.get('location'), null);
+            assert.match(await response.text(), /could not complete the security check/i);
+        });
+    } finally {
+        restore();
+    }
+});
+
+test('OAuth login returns 503 when the replay-token store is unavailable', async () => {
+    const restore = setTurnstileEnvironment('public-widget-key', 'private-server-secret');
+    try {
+        const app = express();
+        app.use(express.urlencoded({ extended: false }));
+        setupTurnstileLoginRoutes(app, {}, {
+            isReplayStoreReady: () => true,
+            receiptModel: { createIndexes: async () => { throw new Error('database write failed'); } },
+            verifier: async () => ({ success: true })
+        });
+        await withServer(app, async baseUrl => {
+            const response = await fetch(baseUrl + '/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'cf-turnstile-response=verified-response-token',
+                redirect: 'manual'
+            });
+            assert.equal(response.status, 503);
+            assert.equal(response.headers.get('location'), null);
+            assert.match(await response.text(), /sign-in protection is temporarily unavailable/i);
         });
     } finally {
         restore();
