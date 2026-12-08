@@ -388,10 +388,22 @@ def test_booster_role_creation_sets_zero_permissions_and_owner_assignment(
         client.__exit__(None, None, None)
 
 
-def test_booster_role_create_denies_non_booster_and_invalid_color(
+def test_booster_role_create_denies_when_system_is_disabled(
     tmp_path: Path,
 ) -> None:
-    client, _, collection, _ = _client(tmp_path, owner_booster=False)
+    client, _, collection, _ = _client(
+        tmp_path,
+        settings={
+            "guildId": GUILD_ID,
+            "boosterRoleSystem": {
+                "enabled": False,
+                "defaultMaxShares": 1,
+                "premiumMaxShares": 5,
+                "allowIcons": True,
+            },
+            "premium": {"isPremium": False, "tier": "none", "expiresAt": None},
+        },
+    )
     try:
         denied = client.post(
             f"/api/guild/{GUILD_ID}/booster-roles/create",
