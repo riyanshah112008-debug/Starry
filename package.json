@@ -4,7 +4,7 @@
   "description": "Starry Discord Bot with Voice AI and Management features",
   "main": "src/index.js",
   "scripts": {
-    "prestart": "npm run deploy",
+    "prestart": "npm run deploy || echo 'WARN: pre-start command sync failed; continuing bot startup (sync can be retried via AUTO_DEPLOY_COMMANDS=true or npm run deploy)'.",
     "start": "node src/index.js",
     "deploy": "node deploy-commands.js",
     "test": "node tests/runAll.js"
