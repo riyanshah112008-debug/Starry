@@ -1,9 +1,9 @@
-"""Mongo-compatible dashboard session persistence and rolling expiry."""
+"""Mongo-compatible dashboard sessions with revocation visible across instances."""
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
+import re
 import secrets
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -13,7 +13,8 @@ from typing import Any, Protocol
 
 SESSION_TTL = timedelta(days=30)
 SESSION_RENEW_WINDOW = timedelta(days=7)
-MAX_SESSION_TOKEN_LENGTH = 4096
+MAX_SESSION_TOKEN_LENGTH = 64
+_SESSION_TOKEN_PATTERN = re.compile(r"[a-f0-9]{64}")
 
 
 class AsyncSessionCollection(Protocol):
@@ -59,14 +60,23 @@ def _coerce_expiry(value: Any) -> datetime | None:
     return _utc_now(value)
 
 
+def _valid_session_token(token: object) -> bool:
+    return (
+        isinstance(token, str)
+        and len(token) == MAX_SESSION_TOKEN_LENGTH
+        and _SESSION_TOKEN_PATTERN.fullmatch(token) is not None
+    )
+
+
 class SessionService:
-    """Session service with a process-local cache backed by an async collection."""
+    """Session service that checks MongoDB on every authentication request.
+
+    Positive session caching is intentionally avoided: process-local caches can
+    keep a logged-out session valid on another worker until cache expiry.
+    """
 
     def __init__(self, collection: AsyncSessionCollection) -> None:
         self._collection = collection
-        self._cache: dict[str, DashboardSession] = {}
-        self._generations: dict[str, int] = {}
-        self._cache_lock = asyncio.Lock()
 
     async def _ensure_indexes(self) -> None:
         await self._collection.create_index([("tokenHash", 1)], unique=True)
@@ -88,7 +98,6 @@ class SessionService:
 
         token = secrets.token_hex(32)
         current = _utc_now(now)
-        expires_at = current + SESSION_TTL
         await self._ensure_indexes()
         await self._collection.insert_one(
             {
@@ -96,42 +105,28 @@ class SessionService:
                 "user": dict(user),
                 "guilds": [dict(guild) for guild in guilds if isinstance(guild, Mapping)],
                 "discordRefreshTokenEncrypted": discord_refresh_token_encrypted,
-                "expiresAt": expires_at,
+                "expiresAt": current + SESSION_TTL,
                 "createdAt": current,
                 "updatedAt": current,
             }
         )
-        session = DashboardSession(
-            token=token,
-            user=dict(user),
-            guilds=[dict(guild) for guild in guilds if isinstance(guild, Mapping)],
-            discord_refresh_token_encrypted=discord_refresh_token_encrypted,
-            expires_at=expires_at,
-        )
-        async with self._cache_lock:
-            self._generations[token] = self._generations.get(token, 0) + 1
-            self._cache[token] = session
         return token
 
-    async def _renew_if_needed(
-        self,
-        session: DashboardSession,
-        now: datetime,
-    ) -> None:
-        if session.expires_at - now > SESSION_TTL - SESSION_RENEW_WINDOW:
-            return
+    async def _renew_if_needed(self, token: str, expires_at: datetime, now: datetime) -> bool:
+        if expires_at - now > SESSION_TTL - SESSION_RENEW_WINDOW:
+            return True
 
         next_expiry = now + SESSION_TTL
         result = await self._collection.update_one(
             {
-                "tokenHash": hash_session_token(session.token),
+                "tokenHash": hash_session_token(token),
                 "expiresAt": {"$gt": now},
             },
             {"$set": {"expiresAt": next_expiry, "updatedAt": now}},
         )
-        matched_count = getattr(result, "matched_count", 0)
-        if matched_count > 0:
-            session.expires_at = next_expiry
+        if getattr(result, "matched_count", 0) < 1:
+            return False
+        return True
 
     async def get_session(
         self,
@@ -139,24 +134,11 @@ class SessionService:
         *,
         now: datetime | None = None,
     ) -> DashboardSession | None:
-        """Load and renew a session; never query Mongo with client-supplied objects."""
-        if not isinstance(token, str) or not token or len(token) > MAX_SESSION_TOKEN_LENGTH:
+        """Read the authoritative session record; never trust client-shaped query values."""
+        if not _valid_session_token(token):
             return None
 
         current = _utc_now(now)
-        async with self._cache_lock:
-            generation = self._generations.get(token, 0)
-            cached = self._cache.get(token)
-            if cached is not None and cached.expires_at > current:
-                try:
-                    await self._renew_if_needed(cached, current)
-                except Exception:
-                    # A transient renewal failure must not invalidate an otherwise
-                    # unexpired session, matching the legacy rolling-window behaviour.
-                    pass
-                return cached
-            self._cache.pop(token, None)
-
         stored = await self._collection.find_one(
             {
                 "tokenHash": hash_session_token(token),
@@ -168,7 +150,9 @@ class SessionService:
 
         expires_at = _coerce_expiry(stored.get("expiresAt"))
         user = stored.get("user")
-        if expires_at is None or not isinstance(user, Mapping) or not user.get("id"):
+        if expires_at is None or expires_at <= current:
+            return None
+        if not isinstance(user, Mapping) or not user.get("id"):
             return None
 
         raw_guilds = stored.get("guilds")
@@ -178,25 +162,27 @@ class SessionService:
             else []
         )
         refresh_token = stored.get("discordRefreshTokenEncrypted")
-        session = DashboardSession(
+        try:
+            renewed = await self._renew_if_needed(token, expires_at, current)
+        except Exception:
+            # A transient renewal outage must not invalidate an otherwise active session.
+            renewed = True
+        if not renewed:
+            return None
+
+        return DashboardSession(
             token=token,
             user=dict(user),
             guilds=guilds,
             discord_refresh_token_encrypted=(
                 refresh_token if isinstance(refresh_token, str) and refresh_token else None
             ),
-            expires_at=expires_at,
+            expires_at=(
+                current + SESSION_TTL
+                if expires_at - current <= SESSION_TTL - SESSION_RENEW_WINDOW and renewed
+                else expires_at
+            ),
         )
-        try:
-            await self._renew_if_needed(session, current)
-        except Exception:
-            pass
-
-        async with self._cache_lock:
-            if self._generations.get(token, 0) != generation:
-                return None
-            self._cache[token] = session
-        return session
 
     async def update_discord_guilds(
         self,
@@ -207,7 +193,7 @@ class SessionService:
         now: datetime | None = None,
     ) -> bool:
         """Persist a refreshed guild snapshot and rotated encrypted refresh token."""
-        if not isinstance(token, str) or not token or len(token) > MAX_SESSION_TOKEN_LENGTH:
+        if not _valid_session_token(token):
             return False
         if not isinstance(encrypted_refresh_token, str) or not encrypted_refresh_token:
             return False
@@ -228,23 +214,12 @@ class SessionService:
                 }
             },
         )
-        if getattr(result, "matched_count", 0) < 1:
-            return False
-        async with self._cache_lock:
-            cached = self._cache.get(token)
-            if cached is not None:
-                cached.guilds = normalized_guilds
-                cached.discord_refresh_token_encrypted = encrypted_refresh_token
-        return True
+        return getattr(result, "matched_count", 0) > 0
 
     async def delete_session(self, token: object) -> bool:
-        """Remove a session cache entry and its hashed persistent record."""
-        if not isinstance(token, str) or not token or len(token) > MAX_SESSION_TOKEN_LENGTH:
+        """Delete the persistent hashed session so all app instances see logout."""
+        if not _valid_session_token(token):
             return False
-        async with self._cache_lock:
-            self._generations[token] = self._generations.get(token, 0) + 1
-            self._cache.pop(token, None)
-
         result = await self._collection.delete_one(
             {"tokenHash": hash_session_token(token)}
         )
