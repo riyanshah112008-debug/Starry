@@ -1,8 +1,6 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 
 const { computeHealthState } = require('../src/utils/healthState');
 
@@ -43,7 +41,8 @@ test('health stays 200 in setup mode without a token', () => {
 });
 
 test('package.json prestart no longer aborts container startup on sync failure', () => {
-    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    // Static require keeps the path literal: no dynamic file-path construction.
+    const pkg = require('../package.json');
     assert.match(
         pkg.scripts.prestart,
         /\|\|/,
