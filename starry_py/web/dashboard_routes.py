@@ -27,6 +27,8 @@ from starry_py.web.auth_routes import (
 
 logger = logging.getLogger(__name__)
 
+HEX_COLOR = re.compile(r"#(?:[0-9a-f]{3}|[0-9a-f]{6})", re.IGNORECASE)
+
 
 def create_dashboard_router(settings: Settings) -> APIRouter:
     router = APIRouter()
