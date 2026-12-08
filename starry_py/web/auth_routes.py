@@ -123,16 +123,21 @@ def _redirect_uri(settings: Settings, base_url: str) -> str | None:
 
 def _request_ip(request: Request, settings: Settings) -> str:
     if settings.trust_render_proxy:
-        forwarded = request.headers.get("x-forwarded-for", "")
-        candidates = [part.strip() for part in forwarded.split(",") if part.strip()]
-        if candidates:
+        # Render routes public web-service traffic through Cloudflare. Prefer
+        # Cloudflare's single-value client-IP header rather than parsing XFF,
+        # which can contain caller-supplied values and multiple proxy hops.
+        forwarded_client = request.headers.get("cf-connecting-ip", "").strip()
+        if forwarded_client:
             try:
-                return str(ipaddress.ip_address(candidates[-1]))
+                return str(ipaddress.ip_address(forwarded_client))
             except ValueError:
                 pass
     if request.client is None or not request.client.host:
         return "unknown"
-    return request.client.host
+    try:
+        return str(ipaddress.ip_address(request.client.host))
+    except ValueError:
+        return "unknown"
 
 
 def _no_store(response: Response, *, private: bool = False) -> Response:
@@ -212,7 +217,7 @@ def _challenge_page(settings: Settings, *, status_code: int, message: str = "") 
             "<p>Complete the security check before continuing to Discord sign-in.</p>"
             f"{safe_message}<form method=\"post\" action=\"/auth/login\">"
             f"<div class=\"cf-turnstile\" data-sitekey=\"{site_key}\" "
-            "data-action=\"login\" data-theme=\"dark\"></div>"
+            "data-action=\"login\" data-size=\"invisible\" data-theme=\"dark\"></div>"
             "<button class=\"button\" type=\"submit\">Continue with Discord</button>"
             "</form></main></body></html>"
         )
@@ -360,11 +365,24 @@ def create_auth_router(settings: Settings) -> APIRouter:
                 message="Starry's Discord callback URL is not configured correctly.",
             )
 
+        expected_hostname = urlsplit(base_url).hostname
+        request_hostname = request.url.hostname
+        if (
+            not expected_hostname
+            or not request_hostname
+            or request_hostname.casefold() != expected_hostname.casefold()
+        ):
+            return _challenge_page(
+                settings,
+                status_code=400,
+                message="The sign-in host did not match Starry's configured public address.",
+            )
+
         try:
             verification = await verify_turnstile(
                 token=token,
                 secret=settings.turnstile_secret_key,
-                hostname=request.url.hostname,
+                hostname=expected_hostname,
                 remote_ip=_request_ip(request, settings),
             )
         except Exception as exc:
