@@ -13,6 +13,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 
 from starry_py.config import Settings
+from starry_py.domain.server_settings import serialize_server_settings
 from starry_py.security.discord_oauth import get_manageable_guilds
 from starry_py.services.audit_trail import AuditTrailService
 from starry_py.web.auth_routes import (
@@ -99,6 +100,129 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                 if isinstance(value, str):
                     payload[key] = value
         return payload
+
+    @router.get("/api/guild/{guild_id}")
+    async def get_guild_dashboard(guild_id: str, request: Request) -> JSONResponse:
+        if not _guild_id_is_valid(guild_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Invalid Discord server ID."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        try:
+            session, guild, error = await _authorized_guild(request, guild_id)
+        except Exception as exc:
+            logger.error("Dashboard guild authorization failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not verify dashboard access."},
+                    status_code=503,
+                ),
+                private=True,
+            )
+        if error is not None:
+            return _no_store(error, private=True)
+
+        try:
+            document = await request.app.state.mongo.server_settings.find_one(
+                {"guildId": guild_id}
+            )
+            settings_payload = serialize_server_settings(guild_id, document)
+            effective_premium = dict(settings_payload.get("premium") or {})
+            try:
+                premium_record = await request.app.state.mongo.premium_guilds.find_one(
+                    {
+                        "targetId": guild_id,
+                        "isPremium": True,
+                        "$or": [
+                            {"expiresAt": None},
+                            {"expiresAt": {"$gt": datetime.now(UTC)}},
+                        ],
+                    }
+                )
+                if isinstance(premium_record, dict):
+                    expires_at = premium_record.get("expiresAt")
+                    effective_premium.update(
+                        {
+                            "isPremium": True,
+                            "tier": premium_record.get("tier")
+                            or ("lifetime" if expires_at is None else effective_premium.get("tier", "premium")),
+                            "expiresAt": expires_at,
+                        }
+                    )
+            except Exception as exc:
+                logger.warning(
+                    "Effective guild premium lookup failed (%s)",
+                    type(exc).__name__,
+                )
+
+            channels = []
+            for channel in getattr(guild, "channels", []):
+                channel_type = getattr(channel, "type", None)
+                channels.append(
+                    {
+                        "id": str(channel.id),
+                        "name": str(getattr(channel, "name", "")),
+                        "type": getattr(channel_type, "value", channel_type),
+                        "isText": isinstance(channel, (discord.TextChannel, discord.Thread)),
+                        "isVoice": isinstance(
+                            channel, (discord.VoiceChannel, discord.StageChannel)
+                        ),
+                        "isCategory": isinstance(channel, discord.CategoryChannel),
+                    }
+                )
+
+            roles = [
+                {
+                    "id": str(role.id),
+                    "name": str(role.name),
+                    "color": f"#{role.color.value:06X}",
+                    "position": int(role.position),
+                    "managed": bool(role.managed),
+                }
+                for role in getattr(guild, "roles", [])
+            ]
+
+            guild_icon = getattr(guild, "icon", None)
+            icon_url = (
+                str(guild_icon.url)
+                if guild_icon is not None
+                else "https://cdn.discordapp.com/embed/avatars/0.png"
+            )
+            guild_payload = {
+                "id": guild_id,
+                "name": str(guild.name),
+                "icon": icon_url,
+                "memberCount": getattr(guild, "member_count", 0) or 0,
+                "ownerId": str(guild.owner_id) if getattr(guild, "owner_id", None) else None,
+            }
+        except Exception as exc:
+            logger.error("Dashboard guild settings read failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not load this server's dashboard data."},
+                    status_code=500,
+                ),
+                private=True,
+            )
+
+        return _no_store(
+            JSONResponse(
+                {
+                    "success": True,
+                    "guild": guild_payload,
+                    "settings": settings_payload,
+                    "effectivePremium": effective_premium,
+                    "channels": channels,
+                    "roles": roles,
+                    "publicUrl": settings.public_base_url or "",
+                    "player": None,
+                }
+            ),
+            private=True,
+        )
 
     @router.get("/api/guild/{guild_id}/audit")
     async def get_guild_audit_trail(
