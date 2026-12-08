@@ -35,7 +35,7 @@ def test_partial_settings_payload_is_normalized_without_expanding_defaults() -> 
                 "maxBans": 6,
             },
             "birthdays": {
-                "enabled": True,
+                "enabled": False,
                 "channelId": "",
             },
         },
