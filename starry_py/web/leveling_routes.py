@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+
+import discord
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
