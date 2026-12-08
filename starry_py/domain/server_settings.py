@@ -179,7 +179,8 @@ def _merge_known(default: Any, supplied: Any) -> Any:
     if isinstance(default, bool):
         return supplied if isinstance(supplied, bool) else deepcopy(default)
     if isinstance(default, int) and not isinstance(default, bool):
-        return supplied if isinstance(supplied, int) and not isinstance(supplied, bool) else deepcopy(default)
+        valid_integer = isinstance(supplied, int) and not isinstance(supplied, bool)
+        return supplied if valid_integer else deepcopy(default)
     if isinstance(default, str):
         return supplied if isinstance(supplied, str) else deepcopy(default)
     return deepcopy(default)
