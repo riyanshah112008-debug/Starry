@@ -1322,7 +1322,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
         if total_text > 6000:
             return _no_store(
                 JSONResponse(
-                    {"success": False, "error": "Combined embed text cannot exceed 6,000 characters."},
+                    {
+                        "success": False,
+                        "error": "Combined embed text cannot exceed 6,000 characters.",
+                    },
                     status_code=400,
                 ),
                 private=True,
