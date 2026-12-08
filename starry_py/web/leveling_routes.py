@@ -328,7 +328,9 @@ def create_leveling_router(settings: Settings) -> APIRouter:
                     JSONResponse(
                         {
                             "success": False,
-                            "error": "Choose a valid text announcement channel from this server.",
+                            "error": (
+                            "Choose a valid text announcement channel from this server."
+                        ),
                         },
                         status_code=400,
                     ),
@@ -375,7 +377,11 @@ def create_leveling_router(settings: Settings) -> APIRouter:
             if key not in body:
                 continue
             value = body[key]
-            if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or not minimum <= value <= maximum
+            ):
                 return _no_store(
                     JSONResponse(
                         {
@@ -406,7 +412,10 @@ def create_leveling_router(settings: Settings) -> APIRouter:
                     JSONResponse(
                         {
                             "success": False,
-                            "error": "Maximum message XP must be greater than or equal to minimum XP.",
+                            "error": (
+                                "Maximum message XP must be greater than or equal "
+                                "to minimum XP."
+                            ),
                         },
                         status_code=400,
                     ),
@@ -425,7 +434,6 @@ def create_leveling_router(settings: Settings) -> APIRouter:
                     ),
                     private=True,
                 )
-            collection = guild.channels if key == "ignoredChannelIds" else guild.roles
             normalized_ids: list[str] = []
             for value in values:
                 if not isinstance(value, str) or not _guild_id_is_valid(value):
@@ -561,7 +569,10 @@ def create_leveling_router(settings: Settings) -> APIRouter:
             if not isinstance(value, str) or len(value) > 1000:
                 return _no_store(
                     JSONResponse(
-                        {"success": False, "error": "Image fields must be valid HTTP or HTTPS URLs."},
+                        {
+                            "success": False,
+                            "error": "Image fields must be valid HTTP or HTTPS URLs.",
+                        },
                         status_code=400,
                     ),
                     private=True,
@@ -583,7 +594,10 @@ def create_leveling_router(settings: Settings) -> APIRouter:
                 except ValueError:
                     return _no_store(
                         JSONResponse(
-                            {"success": False, "error": "Image fields must be valid HTTP or HTTPS URLs."},
+                            {
+                                "success": False,
+                                "error": "Image fields must be valid HTTP or HTTPS URLs.",
+                            },
                             status_code=400,
                         ),
                         private=True,
