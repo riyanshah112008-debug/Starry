@@ -36,6 +36,7 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
     welcome_limiter = FixedWindowRateLimiter(30, 60)
     event_limiter = FixedWindowRateLimiter(30, 60)
     embed_limiter = FixedWindowRateLimiter(20, 60)
+    moderation_limiter = FixedWindowRateLimiter(20, 60)
     default_welcome_settings = {
         "channelId": "",
         "title": "✨ WELCOME TO {server} ✨",
@@ -1394,6 +1395,344 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                     "message": f"Embed successfully dispatched to #{channel.name}!",
                 }
             ),
+            private=True,
+        )
+
+    @router.post("/api/guild/{guild_id}/mod/action")
+    async def execute_moderation_action(guild_id: str, request: Request) -> JSONResponse:
+        if not moderation_limiter.allow(f"moderation:{_request_ip(request, settings)}"):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Rate limit exceeded."},
+                    status_code=429,
+                ),
+                private=True,
+            )
+        if not _guild_id_is_valid(guild_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Invalid Discord server ID."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        session, guild, error = await _authorized_guild(request, guild_id)
+        if error is not None:
+            return _no_store(error, private=True)
+
+        raw_body = await request.body()
+        if len(raw_body) > 8192:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Moderation request is too large."},
+                    status_code=413,
+                ),
+                private=True,
+            )
+        try:
+            body = json.loads(raw_body) if raw_body else None
+        except (ValueError, UnicodeDecodeError):
+            body = None
+        if not isinstance(body, dict):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Moderation request must be a JSON object."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        allowed_fields = {
+            "action",
+            "targetId",
+            "reason",
+            "durationMinutes",
+            "roleId",
+            "nickname",
+        }
+        if set(body) - allowed_fields:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Moderation request contains unsupported fields."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        action = body.get("action")
+        target_id = body.get("targetId")
+        if action not in {
+            "kick",
+            "ban",
+            "unban",
+            "timeout",
+            "role_add",
+            "role_remove",
+            "nickname",
+        }:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Unknown moderation action."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        if not isinstance(target_id, str) or not _guild_id_is_valid(target_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "A valid target member ID is required."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        if getattr(guild, "owner_id", None) == int(target_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "The server owner cannot be moderated."},
+                    status_code=403,
+                ),
+                private=True,
+            )
+
+        reason = body.get("reason", "")
+        if reason is None:
+            reason = ""
+        if not isinstance(reason, str) or len(reason) > 512:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Reason must be text with at most 512 characters."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        reason = reason.strip() or f"{action.replace('_', ' ').title()} via Starry dashboard"
+
+        bot_member = getattr(guild, "me", None)
+        bot_permissions = getattr(bot_member, "guild_permissions", None)
+        required_permissions = {
+            "kick": "kick_members",
+            "ban": "ban_members",
+            "unban": "ban_members",
+            "timeout": "moderate_members",
+            "role_add": "manage_roles",
+            "role_remove": "manage_roles",
+            "nickname": "manage_nicknames",
+        }
+        required_permission = required_permissions[action]
+        if bot_permissions is None or not getattr(
+            bot_permissions,
+            required_permission,
+            False,
+        ):
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": f"Starry needs the {required_permission.replace('_', ' ').title()} permission in this server.",
+                    },
+                    status_code=403,
+                ),
+                private=True,
+            )
+
+        member = None
+        if action != "unban":
+            try:
+                member = await guild.fetch_member(int(target_id))
+            except discord.NotFound:
+                member = None
+            except Exception as exc:
+                logger.error("Moderation member lookup failed (%s)", type(exc).__name__)
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": "Could not load that server member."},
+                        status_code=502,
+                    ),
+                    private=True,
+                )
+            if member is None:
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": "Member not found in server."},
+                        status_code=404,
+                    ),
+                    private=True,
+                )
+            if member.id == getattr(bot_member, "id", None):
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": "Starry cannot moderate itself."},
+                        status_code=400,
+                    ),
+                    private=True,
+                )
+            if member.top_role >= bot_member.top_role:
+                return _no_store(
+                    JSONResponse(
+                        {
+                            "success": False,
+                            "error": "That member's highest role is equal to or above Starry's highest role.",
+                        },
+                        status_code=403,
+                    ),
+                    private=True,
+                )
+
+        try:
+            if action == "kick":
+                await member.kick(reason=reason)
+                message = f"👢 Successfully kicked {member.display_name}"
+                action_name = "mod.kick"
+                summary = f"Kicked member {target_id}"
+                changes = {"reason": reason}
+            elif action == "ban":
+                await guild.ban(
+                    discord.Object(id=int(target_id)),
+                    reason=reason,
+                    delete_message_seconds=0,
+                )
+                message = f"🔨 Successfully banned user ID: {target_id}"
+                action_name = "mod.ban"
+                summary = f"Banned user {target_id}"
+                changes = {"reason": reason}
+            elif action == "unban":
+                await guild.unban(discord.Object(id=int(target_id)), reason=reason)
+                message = f"🔓 Successfully unbanned user ID: {target_id}"
+                action_name = "mod.unban"
+                summary = f"Unbanned user {target_id}"
+                changes = {"reason": reason}
+            elif action == "timeout":
+                duration = body.get("durationMinutes", 60)
+                if (
+                    isinstance(duration, bool)
+                    or not isinstance(duration, int)
+                    or not 1 <= duration <= 40_320
+                ):
+                    return _no_store(
+                        JSONResponse(
+                            {
+                                "success": False,
+                                "error": "Timeout duration must be a whole number from 1 to 40,320 minutes.",
+                            },
+                            status_code=400,
+                        ),
+                        private=True,
+                    )
+                until = datetime.now(UTC) + timedelta(minutes=duration)
+                await member.edit(timed_out_until=until, reason=reason)
+                message = f"⏳ Successfully timed out {member.display_name} for {duration}m"
+                action_name = "mod.timeout"
+                summary = f"Timed out member {target_id} for {duration} minutes"
+                changes = {"reason": reason, "durationMinutes": duration}
+            elif action in {"role_add", "role_remove"}:
+                role_id = body.get("roleId")
+                if not isinstance(role_id, str) or not _guild_id_is_valid(role_id):
+                    return _no_store(
+                        JSONResponse(
+                            {"success": False, "error": "A valid role ID is required."},
+                            status_code=400,
+                        ),
+                        private=True,
+                    )
+                role = guild.get_role(int(role_id))
+                if (
+                    role is None
+                    or role.managed
+                    or role.id == guild.id
+                    or role.position >= bot_member.top_role.position
+                ):
+                    return _no_store(
+                        JSONResponse(
+                            {
+                                "success": False,
+                                "error": "Choose a normal role below Starry's highest role in this server.",
+                            },
+                            status_code=400,
+                        ),
+                        private=True,
+                    )
+                if action == "role_add":
+                    await member.add_roles(role, reason=reason, atomic=True)
+                    message = f"✅ Role added to {member.display_name}"
+                    action_name = "mod.role_add"
+                    summary = f"Added role {role.name} to {target_id}"
+                else:
+                    await member.remove_roles(role, reason=reason, atomic=True)
+                    message = f"➖ Role removed from {member.display_name}"
+                    action_name = "mod.role_remove"
+                    summary = f"Removed role {role.name} from {target_id}"
+                changes = {"roleId": role_id, "reason": reason}
+            else:
+                nickname = body.get("nickname")
+                if nickname is not None and (
+                    not isinstance(nickname, str) or len(nickname) > 32
+                ):
+                    return _no_store(
+                        JSONResponse(
+                            {"success": False, "error": "Nickname must be text with at most 32 characters."},
+                            status_code=400,
+                        ),
+                        private=True,
+                    )
+                normalized_nickname = nickname.strip() if isinstance(nickname, str) else ""
+                await member.edit(nick=normalized_nickname or None, reason=reason)
+                message = f"✏️ Nickname updated for {member.display_name}"
+                action_name = "mod.nickname"
+                summary = f"Updated nickname for {target_id}"
+                changes = {"nickname": normalized_nickname, "reason": reason}
+        except discord.Forbidden:
+            return _no_store(
+                JSONResponse(
+                    {
+                        "success": False,
+                        "error": "Discord denied this action. Check the bot's permissions and role hierarchy.",
+                    },
+                    status_code=403,
+                ),
+                private=True,
+            )
+        except discord.NotFound:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "The target or role was not found in this server."},
+                    status_code=404,
+                ),
+                private=True,
+            )
+        except discord.HTTPException as exc:
+            logger.error("Moderation API call failed (Discord status %s)", exc.status)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Discord could not complete this moderation action."},
+                    status_code=502,
+                ),
+                private=True,
+            )
+        except Exception as exc:
+            logger.error("Dashboard moderation action failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not complete this moderation action."},
+                    status_code=500,
+                ),
+                private=True,
+            )
+
+        await AuditTrailService(
+            request.app.state.mongo.audit_events
+        ).record_audit_event(
+            {
+                "guildId": guild_id,
+                "actor": session.user,
+                "action": action_name,
+                "targetType": "user",
+                "targetId": target_id,
+                "summary": summary,
+                "changes": changes,
+                "ip": _request_ip(request, settings),
+            }
+        )
+        return _no_store(
+            JSONResponse({"success": True, "message": message}),
             private=True,
         )
 
