@@ -44,6 +44,7 @@ class MongooseCollectionNames:
     oauth_login_grants: str = "oauthlogingrants"
     oauth_login_handoffs: str = "oauthloginhandoffs"
     turnstile_token_receipts: str = "turnstiletokensreceipts"
+    audit_events: str = "auditevents"
 
 
 def database_name_from_uri(uri: str) -> str | None:
@@ -165,6 +166,10 @@ class MongoRuntime:
     @property
     def turnstile_token_receipts(self) -> Any:
         return self.collection(self.collection_names.turnstile_token_receipts)
+
+    @property
+    def audit_events(self) -> Any:
+        return self.collection(self.collection_names.audit_events)
 
     async def close(self) -> None:
         if not self._closed:
