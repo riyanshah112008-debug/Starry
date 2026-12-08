@@ -246,6 +246,8 @@ class FakeDiscordBot:
     def __init__(self, guild: FakeDiscordGuild) -> None:
         self.user = SimpleNamespace(id=1513589513648345368)
         self.guild = guild
+        self.tree = SimpleNamespace(get_commands=lambda: [])
+        self.prefix_commands: dict[str, Any] = {}
 
     def get_guild(self, guild_id: int) -> Any:
         return self.guild if self.guild.id == guild_id else None
@@ -434,6 +436,63 @@ def test_guild_dashboard_route_denies_non_admin_members(tmp_path: Path) -> None:
     try:
         response = client.get(
             "/api/guild/12345678901234567",
+            headers={"Authorization": f"Bearer {'a' * 64}"},
+        )
+        assert response.status_code == 403
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_command_catalog_lists_registered_python_commands_without_fake_entries(
+    tmp_path: Path,
+) -> None:
+    client, _ = _ready_client(
+        tmp_path,
+        [{"id": "12345678901234567", "owner": True, "permissions": "0"}],
+    )
+    bot = FakeDiscordBot(FakeDiscordGuild("12345678901234567", "22345678901234567"))
+    slash = SimpleNamespace(
+        name="ping",
+        qualified_name="ping",
+        description="Check Starry latency",
+        category="Utility",
+    )
+    prefix = SimpleNamespace(
+        name="help",
+        description="Show help",
+        category="General",
+        usage=",help",
+        aliases=["commands", "h"],
+    )
+    bot.tree = SimpleNamespace(get_commands=lambda: [slash])
+    bot.prefix_commands = {"help": prefix}
+    client.app.state.bot = bot
+    try:
+        response = client.get(
+            "/api/guild/12345678901234567/commands",
+            headers={"Authorization": f"Bearer {'a' * 64}"},
+        )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["success"] is True
+        assert payload["count"] == 2
+        assert [item["name"] for item in payload["commands"]] == ["help", "ping"]
+        assert payload["commands"][0]["aliases"] == ["commands", "h"]
+        assert response.headers["cache-control"] == "no-store, private"
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_command_catalog_denies_members_without_manage_server(
+    tmp_path: Path,
+) -> None:
+    client, _ = _ready_client(
+        tmp_path,
+        [{"id": "12345678901234567", "owner": False, "permissions": "0"}],
+    )
+    try:
+        response = client.get(
+            "/api/guild/12345678901234567/commands",
             headers={"Authorization": f"Bearer {'a' * 64}"},
         )
         assert response.status_code == 403
