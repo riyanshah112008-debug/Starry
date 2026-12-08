@@ -94,7 +94,7 @@ def _page(title: str, message: str, *, success: bool, status_code: int = 200) ->
         "font:16px system-ui,sans-serif}.card{width:min(100%,440px);padding:32px;"
         "border:1px solid #30394b;border-radius:20px;background:#121826;"
         "text-align:center;box-shadow:0 20px 60px #0008}h1{color:"
-        f"{color};font-size:24px}p{color:#b8c1d1;line-height:1.6}</style></head>"
+        f"{color};font-size:24px}}p{{color:#b8c1d1;line-height:1.6}}</style></head>"
         f"<body><main class=\"card\"><h1>{safe_title}</h1>"
         f"<p>{safe_message}</p><p>You may close this tab and return to Discord.</p>"
         "</main></body></html>"
@@ -234,7 +234,10 @@ def create_spotify_router(settings: Settings) -> APIRouter:
             logger.error("Spotify OAuth state lookup failed (%s)", type(exc).__name__)
             return _page(
                 "Connection unavailable",
-                "Starry could not validate this Spotify connection. Start again from the dashboard.",
+                (
+                    "Starry could not validate this Spotify connection. "
+                    "Start again from the dashboard."
+                ),
                 success=False,
                 status_code=503,
             )
@@ -242,14 +245,20 @@ def create_spotify_router(settings: Settings) -> APIRouter:
         if grant is None:
             return _page(
                 "Invalid connection",
-                "This Spotify connection request expired or was already used. Start again from Starry.",
+                (
+                    "This Spotify connection request expired or was already used. "
+                    "Start again from Starry."
+                ),
                 success=False,
                 status_code=400,
             )
         if request.query_params.get("error"):
             return _page(
                 "Spotify authorization denied",
-                "Spotify authorization was not completed. You can close this tab and return to Starry.",
+                (
+                    "Spotify authorization was not completed. You can close this tab "
+                    "and return to Starry."
+                ),
                 success=False,
                 status_code=400,
             )
