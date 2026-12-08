@@ -1021,7 +1021,7 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                 private=True,
             )
         try:
-            _, guild, error = await _authorized_guild(request, guild_id)
+            session, guild, error = await _authorized_guild(request, guild_id)
         except Exception as exc:
             logger.error("Scheduled event authorization failed (%s)", type(exc).__name__)
             return _no_store(
@@ -1087,7 +1087,7 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
         ).record_audit_event(
             {
                 "guildId": guild_id,
-                "actor": session.user if "session" in locals() else None,
+                "actor": session.user,
                 "action": "events.delete",
                 "targetType": "event",
                 "targetId": event_id,
