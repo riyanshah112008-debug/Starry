@@ -112,9 +112,14 @@ class SessionService:
         )
         return token
 
-    async def _renew_if_needed(self, token: str, expires_at: datetime, now: datetime) -> bool:
+    async def _renew_if_needed(
+        self,
+        token: str,
+        expires_at: datetime,
+        now: datetime,
+    ) -> datetime | None:
         if expires_at - now > SESSION_TTL - SESSION_RENEW_WINDOW:
-            return True
+            return expires_at
 
         next_expiry = now + SESSION_TTL
         result = await self._collection.update_one(
@@ -125,8 +130,8 @@ class SessionService:
             {"$set": {"expiresAt": next_expiry, "updatedAt": now}},
         )
         if getattr(result, "matched_count", 0) < 1:
-            return False
-        return True
+            return None
+        return next_expiry
 
     async def get_session(
         self,
@@ -163,11 +168,11 @@ class SessionService:
         )
         refresh_token = stored.get("discordRefreshTokenEncrypted")
         try:
-            renewed = await self._renew_if_needed(token, expires_at, current)
+            effective_expiry = await self._renew_if_needed(token, expires_at, current)
         except Exception:
             # A transient renewal outage must not invalidate an otherwise active session.
-            renewed = True
-        if not renewed:
+            effective_expiry = expires_at
+        if effective_expiry is None:
             return None
 
         return DashboardSession(
@@ -177,11 +182,7 @@ class SessionService:
             discord_refresh_token_encrypted=(
                 refresh_token if isinstance(refresh_token, str) and refresh_token else None
             ),
-            expires_at=(
-                current + SESSION_TTL
-                if expires_at - current <= SESSION_TTL - SESSION_RENEW_WINDOW and renewed
-                else expires_at
-            ),
+            expires_at=effective_expiry,
         )
 
     async def update_discord_guilds(
