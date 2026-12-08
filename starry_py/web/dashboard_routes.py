@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from datetime import UTC, datetime, timedelta
@@ -874,7 +875,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                 JSONResponse(
                     {
                         "success": False,
-                        "error": "Discord scheduled events can only be created up to one year ahead.",
+                        "error": (
+                            "Discord scheduled events can only be created up to "
+                            "one year ahead."
+                        ),
                     },
                     status_code=400,
                 ),
@@ -904,7 +908,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
             if not isinstance(channel_id, str) or not _guild_id_is_valid(channel_id):
                 return _no_store(
                     JSONResponse(
-                        {"success": False, "error": "Choose a valid voice channel from this server."},
+                        {
+                            "success": False,
+                            "error": "Choose a valid voice channel from this server.",
+                        },
                         status_code=400,
                     ),
                     private=True,
@@ -926,7 +933,9 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
                     JSONResponse(
                         {
                             "success": False,
-                            "error": "External event location must be between 2 and 100 characters.",
+                            "error": (
+                                "External event location must be between 2 and 100 characters."
+                            ),
                         },
                         status_code=400,
                     ),
