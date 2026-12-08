@@ -243,10 +243,6 @@ def create_booster_router(settings: Settings) -> APIRouter:
             )
         return session, guild, member, None
 
-    async def premium_context(guild_id: str, user_id: str) -> tuple[dict[str, Any], BoosterRoleService, bool, int]:
-        service = BoosterRoleService(None, settings)
-        return {}, service, False, 1
-
     async def audit(
         request: Request,
         guild_id: str,
@@ -699,7 +695,7 @@ def create_booster_router(settings: Settings) -> APIRouter:
             shared = record.get("sharedWith") or []
             if friend_id in shared:
                 raise BoosterRequestError("This member already has your custom booster role.")
-            is_premium, maximum = await service.allowed_shares(
+            _is_premium, maximum = await service.allowed_shares(
                 guild_id,
                 str(member.id),
                 settings_doc,
