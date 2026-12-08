@@ -74,7 +74,7 @@ def test_settings_payload_rejects_premium_and_unknown_top_level_writes() -> None
         ({"automod": {"capsThreshold": 101}}, "capsThreshold"),
         ({"verification": {"ageAction": "delete"}}, "ageAction"),
         ({"music": {"defaultFilter": "not-a-filter"}}, "defaultFilter"),
-        ({"birthdays": {"enabled": False}}, "birthdays.channelId"),
+        ({"birthdays": {"enabled": True}}, "birthdays.channelId"),
         (
             {"verification": {"methods": {
                 "button": False,
