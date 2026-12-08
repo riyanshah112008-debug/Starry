@@ -24,7 +24,6 @@ from starry_py.web.auth_routes import (
     FixedWindowRateLimiter,
     _auth_ready,
     _bearer_token,
-    _no_store,
 )
 
 logger = logging.getLogger(__name__)
@@ -280,7 +279,7 @@ def create_spotify_router(settings: Settings) -> APIRouter:
             )
 
         credentials = base64.b64encode(
-            f"{settings.spotify_client_id}:{settings.spotify_client_secret}".encode("utf-8")
+            f"{settings.spotify_client_id}:{settings.spotify_client_secret}".encode()
         ).decode("ascii")
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
