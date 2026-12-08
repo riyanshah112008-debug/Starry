@@ -1966,11 +1966,9 @@ function setupDashboardRoutes(app, client) {
             'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src https://cdn-icons-png.flaticon.com; font-src https://fonts.gstatic.com; base-uri 'none'; frame-ancestors 'none'"
         });
         if (error) {
-            return res.status(403).type('html').send(
-                '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-                '<title>Spotify connection cancelled · Starry</title><body style="font:16px system-ui;max-width:560px;margin:12vh auto;padding:24px;background:#121212;color:#fff">' +
-                '<h1>Spotify authorization cancelled</h1><p>You can close this tab and return to Starry.</p></body></html>'
-            );
+            // The user cancelled Spotify authorization: send them back to the
+            // website, which renders the explanation (no server-side HTML sink).
+            return res.redirect('/?error=spotify_authorization_denied');
         }
         if (typeof code !== 'string' || !code) {
             return res.redirect('/?error=spotify_code_missing');
@@ -2017,14 +2015,9 @@ function setupDashboardRoutes(app, client) {
                 errorName: err?.name || 'Error',
                 errorCode: typeof err?.code === 'string' ? err.code.slice(0, 40) : undefined
             });
-            res.status(502).type('html').send(`
-            <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>Spotify connection unavailable · Starry</title>
-            <style>body{background:#121212;color:#fff;font-family:sans-serif;text-align:center;padding:10vh 20px;}h2{color:#e74c3c;}</style>
-            </head><body>
-            <h2>Spotify connection unavailable</h2>
-            <p>Starry could not complete the Spotify connection. Return to Starry and start a new connection request.</p>
-            </body></html>`);
+            // Same-origin relative redirect: the website renders the failure
+            // message, so the backend never assembles HTML responses.
+            return res.redirect('/?error=spotify_connection_unavailable');
         }
     });
 

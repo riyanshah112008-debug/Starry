@@ -78,6 +78,11 @@ test('OAuth login and callback build URLs from the same backend origin', () => {
         'The OAuth callback must land the user on the same-origin dashboard.'
     );
     assert.equal(
+        grepRepo(['-F', ".type('html').send(", '--', SERVER_JS]),
+        '',
+        'dashboardServer.js must not assemble HTML responses (XSS sink class): redirect to a same-origin /?error= target and let the website render the message.'
+    );
+    assert.equal(
         grepRepo(['-F', "|| 'https://manager-bot-96c07.web.app'", '--', SERVER_JS]),
         '',
         'The OAuth callback must not fall back to a hardcoded Firebase origin.'

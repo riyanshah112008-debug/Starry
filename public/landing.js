@@ -48,7 +48,9 @@
     guilds_failed: "Starry could not retrieve your Discord server list. Please try again.",
     session_store_unavailable: "Sign-in reached Starry, but its MongoDB session store is disconnected. The backend needs its database connection restored.",
     session_store_failed: "Discord approved the sign-in, but Starry could not save your session. The backend session database needs attention.",
-    oauth_error: "Starry could not finish sign-in. Check the backend logs for the OAuth callback error."
+    oauth_error: "Starry could not finish sign-in. Check the backend logs for the OAuth callback error.",
+    spotify_authorization_denied: "Spotify authorization was cancelled. You can close this tab or start a new connection request from the Starry Music workspace.",
+    spotify_connection_unavailable: "Starry could not complete the Spotify connection. Return to Starry and start a new connection request."
   };
 
   const queryError = new URLSearchParams(window.location.search).get("error");
