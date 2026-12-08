@@ -122,7 +122,11 @@ class FakeAuditCollection:
 
     def find(self, query: dict[str, Any]) -> FakeCursor:
         self.query = query
-        filtered = [row for row in self.rows if all(row.get(key) == value for key, value in query.items())]
+        filtered = [
+            row
+            for row in self.rows
+            if all(row.get(key) == value for key, value in query.items())
+        ]
         self.cursor = FakeCursor(filtered)
         return self.cursor
 
@@ -168,7 +172,11 @@ def test_audit_event_writer_never_raises_and_redacts_secrets() -> None:
         service.record_audit_event(
             {
                 "guildId": "12345678901234567",
-                "actor": {"id": "76543210987654321", "username": "admin", "email": "private@example.com"},
+                "actor": {
+                    "id": "76543210987654321",
+                    "username": "admin",
+                    "email": "private@example.com",
+                },
                 "action": "settings.update",
                 "changes": {"sessionToken": "secret", "prefix": "!"},
             }
