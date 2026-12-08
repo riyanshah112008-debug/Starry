@@ -26,9 +26,17 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
         action: str | None = Query(default=None, max_length=120),
         actor_id: str | None = Query(default=None, alias="actorId", max_length=120),
     ) -> JSONResponse:
-        if len(guild_id) < 17 or len(guild_id) > 20 or not guild_id.isascii() or not guild_id.isdigit():
+        if (
+            len(guild_id) < 17
+            or len(guild_id) > 20
+            or not guild_id.isascii()
+            or not guild_id.isdigit()
+        ):
             return _no_store(
-                JSONResponse({"success": False, "error": "Invalid Discord server ID."}, status_code=400),
+                JSONResponse(
+                    {"success": False, "error": "Invalid Discord server ID."},
+                    status_code=400,
+                ),
                 private=True,
             )
         if not _auth_ready(request):
@@ -43,7 +51,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
         token = _bearer_token(request)
         if not token:
             return _no_store(
-                JSONResponse({"success": False, "error": "Discord login required."}, status_code=401),
+                JSONResponse(
+                    {"success": False, "error": "Discord login required."},
+                    status_code=401,
+                ),
                 private=True,
             )
 
@@ -69,7 +80,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
         if not any(guild["id"] == guild_id for guild in manageable):
             return _no_store(
                 JSONResponse(
-                    {"success": False, "error": "You need server owner or administrator permissions."},
+                    {
+                        "success": False,
+                        "error": "You need server owner or administrator permissions.",
+                    },
                     status_code=403,
                 ),
                 private=True,
