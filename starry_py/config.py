@@ -47,6 +47,7 @@ class Settings:
     turnstile_site_key: str | None
     turnstile_secret_key: str | None = field(repr=False)
     session_encryption_key: str | None = field(repr=False)
+    bot_owner_ids: frozenset[str]
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
@@ -83,6 +84,17 @@ class Settings:
             or ""
         ).strip().rstrip("/") or None
 
+        owner_ids = {
+            "1465049039153135639",
+            "1257676837249617971",
+        }
+        for key in ("OWNER_ID", "OWNER_IDS"):
+            owner_ids.update(
+                item.strip()
+                for item in env.get(key, "").split(",")
+                if item.strip()
+            )
+
         return cls(
             port=port,
             discord_token=token or None,
@@ -113,4 +125,5 @@ class Settings:
             turnstile_site_key=(env.get("TURNSTILE_SITE_KEY") or "").strip() or None,
             turnstile_secret_key=(env.get("TURNSTILE_SECRET_KEY") or "").strip() or None,
             session_encryption_key=(env.get("SESSION_ENCRYPTION_KEY") or "").strip() or None,
+            bot_owner_ids=frozenset(owner_ids),
         )
