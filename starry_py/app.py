@@ -20,6 +20,7 @@ from starry_py.policies.dashboard_origins import get_dashboard_origins
 from starry_py.security.sessions import SessionService
 from starry_py.web.auth_routes import create_auth_router
 from starry_py.web.dashboard_routes import create_dashboard_router
+from starry_py.web.settings_routes import create_settings_router
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +129,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.form_parser = _parse_form_body
     application.include_router(create_auth_router(runtime_settings))
     application.include_router(create_dashboard_router(runtime_settings))
+    application.include_router(create_settings_router(runtime_settings))
 
     @application.get("/health", include_in_schema=False)
     @application.get("/ping", include_in_schema=False)
