@@ -118,7 +118,7 @@ def _validate_string(value: Any, path: str, guild: Any) -> str:
         "quarantineRoleId",
     }:
         _validate_role(normalized, path, guild)
-    elif key.endswith("ChannelId") or key in {
+    elif key.endswith("ChannelId") or key.endswith("Channel") or key in {
         "channelId",
         "logChannelId",
         "transcriptsChannel",
