@@ -48,6 +48,9 @@ class Settings:
     turnstile_secret_key: str | None = field(repr=False)
     session_encryption_key: str | None = field(repr=False)
     bot_owner_ids: frozenset[str]
+    spotify_client_id: str
+    spotify_client_secret: str | None = field(repr=False)
+    spotify_redirect_uri: str | None
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
@@ -126,4 +129,7 @@ class Settings:
             turnstile_secret_key=(env.get("TURNSTILE_SECRET_KEY") or "").strip() or None,
             session_encryption_key=(env.get("SESSION_ENCRYPTION_KEY") or "").strip() or None,
             bot_owner_ids=frozenset(owner_ids),
+            spotify_client_id=(env.get("SPOTIFY_CLIENT_ID") or "").strip(),
+            spotify_client_secret=(env.get("SPOTIFY_CLIENT_SECRET") or "").strip() or None,
+            spotify_redirect_uri=(env.get("SPOTIFY_REDIRECT_URI") or "").strip() or None,
         )
