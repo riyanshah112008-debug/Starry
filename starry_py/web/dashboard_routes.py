@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import logging
+import re
+from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
+import discord
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 
 from starry_py.config import Settings
 from starry_py.security.discord_oauth import get_manageable_guilds
 from starry_py.services.audit_trail import AuditTrailService
+from starry_py.web.auth_routes import FixedWindowRateLimiter, _request_ip
 from starry_py.web.auth_routes import _auth_ready, _bearer_token, _no_store
 
 logger = logging.getLogger(__name__)
@@ -17,6 +22,77 @@ logger = logging.getLogger(__name__)
 
 def create_dashboard_router(settings: Settings) -> APIRouter:
     router = APIRouter()
+
+    welcome_limiter = FixedWindowRateLimiter(30, 60)
+    default_welcome_settings = {
+        "channelId": "",
+        "title": "✨ WELCOME TO {server} ✨",
+        "description": (
+            "💖 Hello {user}! We are so overjoyed to have you join our family! 🌟"
+        ),
+        "color": "#FF73FA",
+        "image": "https://cdn.otakugifs.xyz/gifs/wave/61621fefb2bce465.gif",
+        "thumbnail": "avatar",
+        "footer": "✨ Enjoy your stellar journey in {server}! ✨",
+        "pingContent": "💫 Welcome {user}! Grab a seat and enjoy your stay! 🥂",
+    }
+
+    def _guild_id_is_valid(value: str) -> bool:
+        return (
+            17 <= len(value) <= 20
+            and value.isascii()
+            and value.isdigit()
+        )
+
+    async def _authorized_guild(request: Request, guild_id: str) -> tuple[Any, Any, Any]:
+        if not _auth_ready(request):
+            return None, None, JSONResponse(
+                {"success": False, "error": "Session service temporarily unavailable."},
+                status_code=503,
+            )
+        token = _bearer_token(request)
+        if not token:
+            return None, None, JSONResponse(
+                {"success": False, "error": "Discord login required."},
+                status_code=401,
+            )
+        session = await request.app.state.session_service.get_session(token)
+        if session is None:
+            return None, None, JSONResponse(
+                {"success": False, "error": "Discord login required."},
+                status_code=401,
+            )
+        manageable = get_manageable_guilds(session.guilds)
+        if not any(guild["id"] == guild_id for guild in manageable):
+            return None, None, JSONResponse(
+                {"success": False, "error": "You need server owner or administrator permissions."},
+                status_code=403,
+            )
+        bot = getattr(request.app.state, "bot", None)
+        if bot is None or getattr(bot, "user", None) is None:
+            return None, None, JSONResponse(
+                {"success": False, "error": "Starry's Discord gateway is not ready."},
+                status_code=503,
+            )
+        try:
+            guild = bot.get_guild(int(guild_id))
+        except (TypeError, ValueError, AttributeError):
+            guild = None
+        if guild is None:
+            return None, None, JSONResponse(
+                {"success": False, "error": "Starry is not available in this server."},
+                status_code=404,
+            )
+        return session, guild, None
+
+    def _welcome_payload(document: Any) -> dict[str, Any]:
+        payload = dict(default_welcome_settings)
+        if isinstance(document, dict):
+            for key in default_welcome_settings:
+                value = document.get(key)
+                if isinstance(value, str):
+                    payload[key] = value
+        return payload
 
     @router.get("/api/guild/{guild_id}/audit")
     async def get_guild_audit_trail(
@@ -112,5 +188,291 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
             )
 
         return _no_store(JSONResponse({"success": True, "entries": entries}), private=True)
+
+
+    @router.get("/api/guild/{guild_id}/welcome")
+    async def get_welcome_settings(guild_id: str, request: Request) -> JSONResponse:
+        if not _guild_id_is_valid(guild_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Invalid Discord server ID."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        try:
+            session, guild, error = await _authorized_guild(request, guild_id)
+        except Exception as exc:
+            logger.error("Dashboard welcome authorization failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not verify dashboard access."},
+                    status_code=503,
+                ),
+                private=True,
+            )
+        if error is not None:
+            return _no_store(error, private=True)
+
+        try:
+            document = await request.app.state.mongo.welcome_settings.find_one(
+                {"guildId": guild_id}
+            )
+            payload = _welcome_payload(document)
+        except Exception as exc:
+            logger.error("Dashboard welcome settings read failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not load welcome settings."},
+                    status_code=500,
+                ),
+                private=True,
+            )
+        return _no_store(
+            JSONResponse(
+                {
+                    "success": True,
+                    "configured": bool(document),
+                    "settings": payload,
+                }
+            ),
+            private=True,
+        )
+
+    @router.post("/api/guild/{guild_id}/welcome")
+    async def update_welcome_settings(guild_id: str, request: Request) -> JSONResponse:
+        if not welcome_limiter.allow(f"welcome:{_request_ip(request, settings)}"):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Rate limit exceeded."},
+                    status_code=429,
+                ),
+                private=True,
+            )
+        if not _guild_id_is_valid(guild_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Invalid Discord server ID."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        try:
+            session, guild, error = await _authorized_guild(request, guild_id)
+        except Exception as exc:
+            logger.error("Dashboard welcome authorization failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not verify dashboard access."},
+                    status_code=503,
+                ),
+                private=True,
+            )
+        if error is not None:
+            return _no_store(error, private=True)
+
+        declared_length = request.headers.get("content-length")
+        if declared_length:
+            try:
+                if int(declared_length) > 16_384:
+                    return _no_store(
+                        JSONResponse(
+                            {"success": False, "error": "Welcome settings payload is too large."},
+                            status_code=413,
+                        ),
+                        private=True,
+                    )
+            except ValueError:
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": "Invalid request length."},
+                        status_code=400,
+                    ),
+                    private=True,
+                )
+        raw_body = await request.body()
+        if len(raw_body) > 16_384:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Welcome settings payload is too large."},
+                    status_code=413,
+                ),
+                private=True,
+            )
+        try:
+            body = await request.json()
+        except (ValueError, UnicodeDecodeError):
+            body = None
+        if not isinstance(body, dict):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Welcome settings payload must be an object."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+
+        channel_id = body.get("channelId")
+        if not isinstance(channel_id, str) or not _guild_id_is_valid(channel_id):
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Choose a valid text channel from this server."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        channel = guild.get_channel(int(channel_id))
+        if not isinstance(channel, discord.TextChannel) or channel.guild.id != guild.id:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Choose a valid text channel from this server."},
+                    status_code=400,
+                ),
+                private=True,
+            )
+        bot_member = getattr(guild, "me", None)
+        permissions = channel.permissions_for(bot_member) if bot_member else None
+        if not permissions or not permissions.send_messages or not permissions.embed_links:
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Starry needs Send Messages and Embed Links in that channel."},
+                    status_code=403,
+                ),
+                private=True,
+            )
+
+        updates: dict[str, str] = {"channelId": channel_id}
+        text_limits = {
+            "title": 256,
+            "description": 4000,
+            "footer": 2048,
+            "pingContent": 2000,
+        }
+        for key, maximum in text_limits.items():
+            if key not in body:
+                continue
+            value = body[key]
+            if not isinstance(value, str) or len(value) > maximum:
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": f"{key} must be text with at most {maximum} characters."},
+                        status_code=400,
+                    ),
+                    private=True,
+                )
+            updates[key] = value.strip()
+
+        if "color" in body:
+            value = body["color"]
+            if not isinstance(value, str) or not re.fullmatch(r"#(?:[0-9a-f]{3}|[0-9a-f]{6})", value.strip(), re.IGNORECASE):
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": "Color must be a valid hex value."},
+                        status_code=400,
+                    ),
+                    private=True,
+                )
+            updates["color"] = value.strip()
+
+        for key in ("image", "thumbnail"):
+            if key not in body:
+                continue
+            value = body[key]
+            if not isinstance(value, str) or len(value) > 1000:
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": f"{key} must be a valid HTTP or HTTPS URL."},
+                        status_code=400,
+                    ),
+                    private=True,
+                )
+            value = value.strip()
+            if key == "thumbnail" and value.lower() == "avatar":
+                updates[key] = "avatar"
+                continue
+            if value:
+                try:
+                    parsed = urlsplit(value)
+                    if (
+                        parsed.scheme not in {"http", "https"}
+                        or not parsed.hostname
+                        or parsed.username
+                        or parsed.password
+                    ):
+                        raise ValueError("invalid URL")
+                except ValueError:
+                    return _no_store(
+                        JSONResponse(
+                            {"success": False, "error": f"{key} must be a valid HTTP or HTTPS URL."},
+                            status_code=400,
+                        ),
+                        private=True,
+                    )
+            elif key == "thumbnail":
+                return _no_store(
+                    JSONResponse(
+                        {"success": False, "error": "Thumbnail must be avatar or a valid HTTP or HTTPS URL."},
+                        status_code=400,
+                    ),
+                    private=True,
+                )
+            updates[key] = value
+
+        now = datetime.now(UTC)
+        updates["guildId"] = guild_id
+        updates["updatedAt"] = now
+        try:
+            result = await request.app.state.mongo.welcome_settings.update_one(
+                {"guildId": guild_id},
+                {
+                    "$set": updates,
+                    "$setOnInsert": {"guildId": guild_id, "createdAt": now},
+                },
+                upsert=True,
+            )
+            saved = await request.app.state.mongo.welcome_settings.find_one(
+                {"guildId": guild_id}
+            )
+            if not isinstance(saved, dict):
+                raise RuntimeError("Welcome settings were not persisted.")
+        except Exception as exc:
+            logger.error("Dashboard welcome settings write failed (%s)", type(exc).__name__)
+            return _no_store(
+                JSONResponse(
+                    {"success": False, "error": "Could not save welcome settings."},
+                    status_code=500,
+                ),
+                private=True,
+            )
+
+        try:
+            await AuditTrailService(
+                request.app.state.mongo.audit_events
+            ).record_audit_event(
+                {
+                    "guildId": guild_id,
+                    "actor": session.user,
+                    "action": "welcome.update",
+                    "targetType": "channel",
+                    "targetId": channel_id,
+                    "summary": "Updated welcome settings",
+                    "changes": updates,
+                    "ip": _request_ip(request, settings),
+                }
+            )
+        except Exception as exc:
+            logger.warning("Welcome audit event was skipped (%s)", type(exc).__name__)
+
+        payload = _welcome_payload(saved)
+        return _no_store(
+            JSONResponse(
+                {
+                    "success": True,
+                    "settings": payload,
+                    "message": "Welcome settings saved. New members will receive the configured welcome card.",
+                }
+            ),
+            private=True,
+        )
 
     return router
