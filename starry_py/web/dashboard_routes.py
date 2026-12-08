@@ -72,7 +72,10 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
 
         if session is None:
             return _no_store(
-                JSONResponse({"success": False, "error": "Discord login required."}, status_code=401),
+                JSONResponse(
+                    {"success": False, "error": "Discord login required."},
+                    status_code=401,
+                ),
                 private=True,
             )
 
