@@ -231,6 +231,12 @@ class FakeDiscordGuild:
         self.id = int(guild_id)
         self.me = SimpleNamespace(id=12345678901234567)
         self.channel = FakeWelcomeChannel(self, channel_id)
+        self.name = "Starry Test Guild"
+        self.icon = None
+        self.member_count = 123
+        self.owner_id = 76543210987654321
+        self.channels: list[Any] = []
+        self.roles: list[Any] = []
 
     def get_channel(self, channel_id: int) -> Any:
         return self.channel if self.channel.id == channel_id else None
@@ -358,5 +364,78 @@ def test_welcome_route_rejects_unsafe_urls_and_non_text_channels(tmp_path: Path)
         )
         assert invalid_channel.status_code == 400
         assert welcome.documents == {}
+    finally:
+        client.__exit__(None, None, None)
+
+
+class FakeFindCollection:
+    def __init__(self, document: dict[str, Any] | None = None) -> None:
+        self.document = document
+
+    async def find_one(self, _query: dict[str, Any]) -> dict[str, Any] | None:
+        return dict(self.document) if self.document else None
+
+
+def test_guild_dashboard_route_returns_merged_settings_and_safe_metadata(
+    tmp_path: Path,
+) -> None:
+    client, _, _ = _ready_welcome_client(
+        tmp_path,
+        [{"id": "12345678901234567", "owner": True, "permissions": "0"}],
+    )
+    client.app.state.mongo.server_settings = FakeFindCollection(
+        {
+            "guildId": "12345678901234567",
+            "prefix": "!",
+            "antinuke": {"enabled": False},
+            "premium": {
+                "isPremium": True,
+                "tier": "pro_cluster",
+                "customBotToken": "must-never-be-returned",
+            },
+        }
+    )
+    client.app.state.mongo.premium_guilds = FakeFindCollection(
+        {
+            "targetId": "12345678901234567",
+            "isPremium": True,
+            "tier": "lifetime",
+            "expiresAt": None,
+        }
+    )
+    try:
+        response = client.get(
+            "/api/guild/12345678901234567",
+            headers={"Authorization": f"Bearer {'a' * 64}"},
+        )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["success"] is True
+        assert payload["guild"]["name"] == "Starry Test Guild"
+        assert payload["guild"]["memberCount"] == 123
+        assert payload["settings"]["prefix"] == "!"
+        assert payload["settings"]["antinuke"]["enabled"] is False
+        assert payload["settings"]["automod"]["antiSpam"] is True
+        assert payload["effectivePremium"]["tier"] == "lifetime"
+        assert payload["effectivePremium"]["isPremium"] is True
+        assert "customBotToken" not in response.text
+        assert "must-never-be-returned" not in response.text
+        assert payload["player"] is None
+        assert response.headers["cache-control"] == "no-store, private"
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_guild_dashboard_route_denies_non_admin_members(tmp_path: Path) -> None:
+    client, _, _ = _ready_welcome_client(
+        tmp_path,
+        [{"id": "12345678901234567", "owner": False, "permissions": "0"}],
+    )
+    try:
+        response = client.get(
+            "/api/guild/12345678901234567",
+            headers={"Authorization": f"Bearer {'a' * 64}"},
+        )
+        assert response.status_code == 403
     finally:
         client.__exit__(None, None, None)
