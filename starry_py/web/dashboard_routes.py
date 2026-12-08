@@ -14,8 +14,13 @@ from fastapi.responses import JSONResponse
 from starry_py.config import Settings
 from starry_py.security.discord_oauth import get_manageable_guilds
 from starry_py.services.audit_trail import AuditTrailService
-from starry_py.web.auth_routes import FixedWindowRateLimiter, _request_ip
-from starry_py.web.auth_routes import _auth_ready, _bearer_token, _no_store
+from starry_py.web.auth_routes import (
+    FixedWindowRateLimiter,
+    _auth_ready,
+    _bearer_token,
+    _no_store,
+    _request_ip,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -430,7 +435,7 @@ def create_dashboard_router(settings: Settings) -> APIRouter:
         now = datetime.now(UTC)
         updates["updatedAt"] = now
         try:
-            result = await request.app.state.mongo.welcome_settings.update_one(
+            await request.app.state.mongo.welcome_settings.update_one(
                 {"guildId": guild_id},
                 {
                     "$set": updates,
