@@ -152,7 +152,13 @@ def _validate_string(value: Any, path: str, guild: Any) -> str:
             )
             if (
                 parsed.scheme != "https"
-                or parsed.hostname not in {"discord.gg", "www.discord.gg", "discord.com", "www.discord.com"}
+                or parsed.hostname
+                not in {
+                    "discord.gg",
+                    "www.discord.gg",
+                    "discord.com",
+                    "www.discord.com",
+                }
             ):
                 raise ValueError("invalid invite URL")
         except ValueError:
@@ -236,7 +242,13 @@ def _validate_value(default: Any, value: Any, path: str, guild: Any) -> Any:
                 raise _invalid(f"{path}[{index}]", "must be text")
             normalized = item.strip()
             _validate_snowflake(normalized, f"{path}[{index}]")
-            if key in {"memberRoles", "botRoles", "whitelistedRoles", "ignoredRoles", "allowedRoles"}:
+            if key in {
+                "memberRoles",
+                "botRoles",
+                "whitelistedRoles",
+                "ignoredRoles",
+                "allowedRoles",
+            }:
                 _validate_role(normalized, f"{path}[{index}]", guild)
             elif key in {"ignoredChannels"}:
                 _validate_channel(normalized, f"{path}[{index}]", guild)
