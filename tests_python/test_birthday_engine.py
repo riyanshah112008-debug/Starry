@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from starry_py.services.birthday_engine import (
+from starry.services.birthday_engine import (
     DEFAULT_BIRTHDAY_MESSAGE,
     DEFAULT_BIRTHDAY_ROLE_COLOR,
     DEFAULT_BIRTHDAY_ROLE_NAME,

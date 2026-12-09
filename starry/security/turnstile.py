@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 
-from starry_py.security.oauth import AsyncDocumentCollection, _ensure_expiry_indexes, _utc_now
+from starry.security.oauth import AsyncDocumentCollection, _ensure_expiry_indexes, _utc_now
 
 
 SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"

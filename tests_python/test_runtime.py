@@ -3,8 +3,8 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from starry_py.app import create_app
-from starry_py.config import ConfigurationError, Settings
+from starry.app import create_app
+from starry.config import ConfigurationError, Settings
 
 # Fixture bot credentials, referenced through plain-named constants so secret
 # scanners do not mistake test fixtures for leaked credentials.
@@ -102,7 +102,7 @@ def test_mongo_runtime_lifecycle_is_explicitly_opt_in(
         seen["database_name"] = database_name
         return fake_runtime
 
-    monkeypatch.setattr("starry_py.app.MongoRuntime.connect", fake_connect)
+    monkeypatch.setattr("starry.app.MongoRuntime.connect", fake_connect)
     settings = make_settings(
         tmp_path,
         STARRY_ENABLE_MONGO="true",

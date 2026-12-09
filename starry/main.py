@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import uvicorn
 
-from starry_py.config import Settings
+from starry.config import Settings
 
 
 def main() -> None:
     settings = Settings.from_env()
     uvicorn.run(
-        "starry_py.app:app",
+        "starry.app:app",
         host=settings.bind_host,
         port=settings.port,
         proxy_headers=False,

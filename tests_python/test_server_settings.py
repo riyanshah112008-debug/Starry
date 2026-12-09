@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from starry_py.domain.server_settings import (
+from starry.domain.server_settings import (
     DEFAULT_SERVER_SETTINGS,
     serialize_server_settings,
 )

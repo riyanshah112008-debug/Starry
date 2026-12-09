@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from starry_py.domain.settings_validation import (
+from starry.domain.settings_validation import (
     SettingsValidationError,
     flatten_settings_updates,
     validate_settings_payload,

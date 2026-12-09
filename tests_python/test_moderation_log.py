@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from starry_py.services.moderation_log import (
+from starry.services.moderation_log import (
     DEFAULT_LOG_COLOR,
     build_moderation_log,
     parse_moderator_display,

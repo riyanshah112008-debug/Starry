@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from starry_py.services.giveaway_draw import (
+from starry.services.giveaway_draw import (
     draw_giveaway_winners,
     eligible_participants,
     parse_giveaway_duration_ms,

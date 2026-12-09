@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from starry_py.services.moderation_actions import (
+from starry.services.moderation_actions import (
     BAN_DELETE_DAYS_MAX,
     DEFAULT_MOD_REASON,
     DISCORD_INVITE_PATTERN,

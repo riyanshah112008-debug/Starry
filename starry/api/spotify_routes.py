@@ -14,13 +14,13 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from starry_py.config import Settings
-from starry_py.security.encryption import encrypt_oauth_secret
-from starry_py.security.spotify_oauth import (
+from starry.config import Settings
+from starry.security.encryption import encrypt_oauth_secret
+from starry.security.spotify_oauth import (
     consume_spotify_oauth_state,
     issue_spotify_oauth_state,
 )
-from starry_py.web.auth_routes import (
+from starry.api.auth_routes import (
     FixedWindowRateLimiter,
     _auth_ready,
     _bearer_token,

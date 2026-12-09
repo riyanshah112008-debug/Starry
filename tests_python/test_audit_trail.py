@@ -4,7 +4,7 @@ import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
-from starry_py.services.audit_trail import (
+from starry.services.audit_trail import (
     AuditTrailService,
     normalize_actor,
     sanitize_changes,
