@@ -5,13 +5,13 @@ from typing import Any
 
 import pytest
 
-from starry_py.policies.audio_quality import (
+from starry.policies.audio_quality import (
     get_discord_guild_bitrate_cap,
     resolve_audio_quality,
 )
-from starry_py.policies.command_guard import is_executable_command
-from starry_py.policies.dashboard_origins import get_dashboard_origins
-from starry_py.policies.payment_order_access import can_access_premium_order
+from starry.policies.command_guard import is_executable_command
+from starry.policies.dashboard_origins import get_dashboard_origins
+from starry.policies.payment_order_access import can_access_premium_order
 
 
 def test_premium_level_three_audio_quality_matches_legacy_contract() -> None:

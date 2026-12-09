@@ -15,11 +15,11 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from starry_py.config import Settings
-from starry_py.domain.leveling_settings import serialize_level_settings
-from starry_py.services.audit_trail import AuditTrailService
-from starry_py.security.discord_oauth import get_manageable_guilds
-from starry_py.web.auth_routes import (
+from starry.config import Settings
+from starry.domain.leveling_settings import serialize_level_settings
+from starry.services.audit_trail import AuditTrailService
+from starry.security.discord_oauth import get_manageable_guilds
+from starry.api.auth_routes import (
     FixedWindowRateLimiter,
     _auth_ready,
     _bearer_token,

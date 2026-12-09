@@ -14,9 +14,9 @@ import discord
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from starry_py.config import Settings
-from starry_py.services.audit_trail import AuditTrailService
-from starry_py.web.auth_routes import (
+from starry.config import Settings
+from starry.services.audit_trail import AuditTrailService
+from starry.api.auth_routes import (
     FixedWindowRateLimiter,
     _bearer_token,
     _no_store,

@@ -7,7 +7,7 @@ import logging
 import discord
 from discord.ext import commands
 
-from starry_py.config import Settings
+from starry.config import Settings
 
 logger = logging.getLogger(__name__)
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from starry_py.policies.automod_rules import (
+from starry.policies.automod_rules import (
     ChannelAutomodSettings,
     count_emojis,
     evaluate_message,

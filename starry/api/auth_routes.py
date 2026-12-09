@@ -18,8 +18,8 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
-from starry_py.config import Settings
-from starry_py.security.discord_oauth import (
+from starry.config import Settings
+from starry.security.discord_oauth import (
     DiscordOAuthError,
     create_discord_authorization_url,
     exchange_discord_authorization_code,
@@ -28,14 +28,14 @@ from starry_py.security.discord_oauth import (
     fetch_discord_guilds,
     refresh_discord_access_token,
 )
-from starry_py.security.encryption import decrypt_oauth_secret, encrypt_oauth_secret
-from starry_py.security.oauth import (
+from starry.security.encryption import decrypt_oauth_secret, encrypt_oauth_secret
+from starry.security.oauth import (
     consume_oauth_handoff,
     consume_oauth_login_grant,
     issue_oauth_handoff,
     issue_oauth_login_grant,
 )
-from starry_py.security.turnstile import (
+from starry.security.turnstile import (
     claim_turnstile_token,
     is_turnstile_configured,
     verify_turnstile,

@@ -14,7 +14,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml ./
-COPY starry_py ./starry_py
+COPY starry ./starry
 COPY docs/PYTHON_MIGRATION_PLAN.md ./docs/PYTHON_MIGRATION_PLAN.md
 RUN python -m pip install --no-cache-dir .
 
@@ -27,4 +27,4 @@ EXPOSE 10000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:10000/health', timeout=3)"
 
-CMD ["python", "-m", "starry_py.main"]
+CMD ["python", "-m", "starry.main"]

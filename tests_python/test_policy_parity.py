@@ -2,11 +2,11 @@ from collections.abc import Mapping
 
 import pytest
 
-from starry_py.policies.discord_snowflake import (
+from starry.policies.discord_snowflake import (
     build_birthday_filter,
     require_discord_snowflake,
 )
-from starry_py.policies.mentions import with_prefix_reply_policy
+from starry.policies.mentions import with_prefix_reply_policy
 
 
 def test_snowflake_accepts_valid_discord_id_lengths() -> None:

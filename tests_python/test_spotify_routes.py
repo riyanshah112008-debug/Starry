@@ -8,8 +8,8 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from starry_py.app import create_app
-from starry_py.config import Settings
+from starry.app import create_app
+from starry.config import Settings
 
 
 DISCORD_USER_ID = "76543210987654321"
@@ -198,7 +198,7 @@ def test_spotify_oauth_binds_user_state_encrypts_tokens_and_rejects_replay(
     client, states, users = _client(tmp_path)
     http_client = FakeSpotifyHttpClient()
     monkeypatch.setattr(
-        "starry_py.web.spotify_routes.httpx.AsyncClient",
+        "starry.api.spotify_routes.httpx.AsyncClient",
         lambda **_kwargs: http_client,
     )
     try:

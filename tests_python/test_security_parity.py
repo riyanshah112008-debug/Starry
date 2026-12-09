@@ -9,7 +9,7 @@ import httpx
 import pytest
 from urllib.parse import parse_qs
 
-from starry_py.security.oauth import (
+from starry.security.oauth import (
     OAUTH_GRANT_TTL,
     consume_oauth_handoff,
     consume_oauth_login_grant,
@@ -18,7 +18,7 @@ from starry_py.security.oauth import (
     issue_oauth_handoff,
     issue_oauth_login_grant,
 )
-from starry_py.security.turnstile import (
+from starry.security.turnstile import (
     SITEVERIFY_URL,
     claim_turnstile_token,
     is_turnstile_configured,

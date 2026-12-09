@@ -3,9 +3,9 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
-from starry_py.app import create_app
-from starry_py.config import Settings
-from starry_py.web.auth_routes import _request_ip
+from starry.app import create_app
+from starry.config import Settings
+from starry.api.auth_routes import _request_ip
 
 # Fixture configuration values. Referenced through plain-named constants so
 # secret scanners do not mistake test fixtures for leaked credentials.
@@ -131,7 +131,7 @@ def test_vote_route_keeps_existing_external_destination(tmp_path: Path) -> None:
 
 
 def test_form_parser_bounds_and_normalizes_form_values(tmp_path: Path) -> None:
-    from starry_py.app import _parse_form_body
+    from starry.app import _parse_form_body
 
     parsed = _parse_form_body(
         b"cf-turnstile-response=first&cf-turnstile-response=second&empty="
@@ -239,7 +239,7 @@ def test_client_ip_ignores_malformed_cloudflare_values(
 def test_discord_callback_redirect_must_match_canonical_public_origin(
     tmp_path: Path,
 ) -> None:
-    from starry_py.web.auth_routes import _redirect_uri
+    from starry.api.auth_routes import _redirect_uri
 
     valid = settings(
         tmp_path,

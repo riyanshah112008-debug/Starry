@@ -15,9 +15,9 @@ from typing import Any
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 
-from starry_py.config import Settings
-from starry_py.policies.payment_order_access import can_access_premium_order
-from starry_py.web.auth_routes import (
+from starry.config import Settings
+from starry.policies.payment_order_access import can_access_premium_order
+from starry.api.auth_routes import (
     FixedWindowRateLimiter,
     _auth_ready,
     _bearer_token,

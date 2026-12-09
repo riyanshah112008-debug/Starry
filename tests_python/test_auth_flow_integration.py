@@ -7,9 +7,9 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 from fastapi.testclient import TestClient
 
-from starry_py.app import create_app
-from starry_py.config import Settings
-from starry_py.security.oauth import hash_oauth_state
+from starry.app import create_app
+from starry.config import Settings
+from starry.security.oauth import hash_oauth_state
 
 # Fixture OAuth values for the fake Discord token endpoint. Referenced through
 # plain-named constants so secret scanners do not mistake fixtures for leaks.
@@ -194,8 +194,8 @@ def test_discord_oauth_callback_exchange_user_and_logout_round_trip(
             **kwargs,
         )
 
-    monkeypatch.setattr("starry_py.app.MongoRuntime.connect", fake_mongo_connect)
-    monkeypatch.setattr("starry_py.web.auth_routes.httpx.AsyncClient", fake_async_client)
+    monkeypatch.setattr("starry.app.MongoRuntime.connect", fake_mongo_connect)
+    monkeypatch.setattr("starry.api.auth_routes.httpx.AsyncClient", fake_async_client)
 
     with TestClient(create_app(settings), follow_redirects=False) as client:
         callback = client.get(

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from starry_py.services.leveling_engine import (
+from starry.services.leveling_engine import (
     DEFAULT_LEVEL_UP_MESSAGE,
     LEGACY_DEFAULT_LEVEL_UP_MESSAGE,
     calculate_level,

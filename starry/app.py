@@ -13,18 +13,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from starry_py.config import Settings
-from starry_py.discord_bot import create_bot
-from starry_py.persistence.mongo import MongoRuntime
-from starry_py.policies.dashboard_origins import get_dashboard_origins
-from starry_py.security.sessions import SessionService
-from starry_py.web.auth_routes import create_auth_router
-from starry_py.web.dashboard_routes import create_dashboard_router
-from starry_py.web.settings_routes import create_settings_router
-from starry_py.web.leveling_routes import create_leveling_router
-from starry_py.web.premium_routes import create_premium_router
-from starry_py.web.spotify_routes import create_spotify_router
-from starry_py.web.booster_routes import create_booster_router
+from starry.config import Settings
+from starry.bot.client import create_bot
+from starry.persistence.mongo import MongoRuntime
+from starry.policies.dashboard_origins import get_dashboard_origins
+from starry.security.sessions import SessionService
+from starry.api.auth_routes import create_auth_router
+from starry.api.dashboard_routes import create_dashboard_router
+from starry.api.settings_routes import create_settings_router
+from starry.api.leveling_routes import create_leveling_router
+from starry.api.premium_routes import create_premium_router
+from starry.api.spotify_routes import create_spotify_router
+from starry.api.booster_routes import create_booster_router
 
 logger = logging.getLogger(__name__)
 

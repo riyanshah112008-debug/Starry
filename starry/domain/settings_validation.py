@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import discord
 
-from starry_py.domain.server_settings import DEFAULT_SERVER_SETTINGS
+from starry.domain.server_settings import DEFAULT_SERVER_SETTINGS
 
 
 SNOWFLAKE_PATTERN = re.compile(r"[0-9]{17,20}")

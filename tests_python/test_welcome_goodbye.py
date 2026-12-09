@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from starry_py.services.welcome_goodbye import (
+from starry.services.welcome_goodbye import (
     GOODBYE_DEFAULT_DESCRIPTION,
     GOODBYE_DEFAULT_TITLE,
     WELCOME_DEFAULT_DESCRIPTION,

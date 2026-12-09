@@ -51,7 +51,7 @@ These components need integration review before reuse.
 - Record the current test suites and production smoke-test cases.
 
 ### Phase 1 — Python runtime foundation
-- Add starry_py package, validated settings, FastAPI app shell, and Discord gateway host.
+- Add starry package, validated settings, FastAPI app shell, and Discord gateway host.
 - Add an isolated Python test suite and Python CI job.
 - Add a staging-only Dockerfile.python.
 - Continue serving existing public assets while feature/API parity is unimplemented.

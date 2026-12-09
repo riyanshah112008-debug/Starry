@@ -161,7 +161,7 @@ async def fetch_discord_user_and_guilds(
 
 def get_manageable_guilds(guilds: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Filter guilds to ownership, Administrator, or Manage Server permissions."""
-    from starry_py.policies.payment_order_access import _to_bigint_compatible
+    from starry.policies.payment_order_access import _to_bigint_compatible
 
     manageable: list[dict[str, Any]] = []
     for guild in guilds:

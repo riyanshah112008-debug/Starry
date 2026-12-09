@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 
-from starry_py.security.sessions import (
+from starry.security.sessions import (
     SESSION_RENEW_WINDOW,
     SESSION_TTL,
     SessionService,
