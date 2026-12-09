@@ -76,8 +76,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     raise RuntimeError(
                         "STARRY_ENABLE_DISCORD_BOT is true but no Discord token is configured"
                     )
-                bot = create_bot(runtime_settings)
+                bot, command_registry, prefix_resolver = create_bot(runtime_settings)
                 application.state.bot = bot
+                application.state.bot_registry = command_registry
+                application.state.prefix_resolver = prefix_resolver
                 application.state.bot_status = "starting"
 
                 async def run_gateway() -> None:
