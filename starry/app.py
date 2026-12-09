@@ -4,19 +4,27 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from urllib.parse import parse_qs
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from starry.config import Settings
 from starry.bot.client import create_bot
 from starry.persistence.mongo import MongoRuntime
 from starry.policies.dashboard_origins import get_dashboard_origins
+from starry.policies.health_state import compute_health_state
+from starry.policies.security_headers import (
+    is_hidden_source_map,
+    is_production,
+    response_headers_for,
+)
 from starry.security.sessions import SessionService
 from starry.api.auth_routes import create_auth_router
 from starry.api.dashboard_routes import create_dashboard_router
@@ -92,6 +100,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             "Discord gateway task failed (%s)",
                             type(exc).__name__,
                         )
+                        application.state.last_bootstrap_error = (
+                            f"gateway task failed: {type(exc).__name__}"
+                        )
                         application.state.bot_status = "failed"
                     else:
                         application.state.bot_status = "stopped"
@@ -119,6 +130,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.state.settings = runtime_settings
+    application.state.started_at = time.time()
+    production = is_production(
+        node_env=os.environ.get("NODE_ENV"), render=os.environ.get("RENDER")
+    )
+    application.state.production = production
+    application.state.last_bootstrap_error: str | None = None
+
+    @application.middleware("http")
+    async def security_headers_middleware(request: Request, call_next: object) -> Response:
+        """Port of src/utils/securityHeaders.js (Node Express middleware)."""
+        forwarded_proto = request.headers.get("x-forwarded-proto")
+        headers = response_headers_for(
+            scheme=request.url.scheme, forwarded_proto=forwarded_proto
+        )
+        path = request.url.path
+        if is_hidden_source_map(path, production=production):
+            return Response(status_code=404, headers=headers)
+        response = await call_next(request)  # type: ignore[operator]
+        for name, value in headers.items():
+            response.headers.setdefault(name, value)
+        return response
+
     application.add_middleware(
         CORSMiddleware,
         allow_origins=sorted(get_dashboard_origins()),
@@ -141,15 +174,70 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(create_spotify_router(runtime_settings))
     application.include_router(create_booster_router(runtime_settings))
 
+    def _gateway_state() -> tuple[bool, bool]:
+        """(gateway_ready, booting) from the current application state."""
+        bot = application.state.bot
+        gateway_ready = bool(bot is not None and bot.is_ready())
+        booting = getattr(application.state, "bot_status", "disabled") == "starting"
+        return gateway_ready, booting
+
+    def _mongo_connected() -> bool:
+        return getattr(application.state, "mongo_status", "disabled") == "connected"
+
+    def _uptime_seconds() -> float:
+        return max(0.0, time.time() - application.state.started_at)
+
     @application.get("/health", include_in_schema=False)
     @application.get("/ping", include_in_schema=False)
     async def health() -> JSONResponse:
+        """Port of src/index.js /health (readiness-aware, Render restarts on 503)."""
+        gateway_ready, booting = _gateway_state()
+        state = compute_health_state(
+            gateway_ready=gateway_ready,
+            booting=booting,
+            has_token=bool(runtime_settings.discord_token),
+            last_error=application.state.last_bootstrap_error,
+            uptime_ms=_uptime_seconds() * 1000,
+        )
+        bot = application.state.bot
+        bot_label = "not_ready"
+        if bot is not None and bot.user is not None:
+            bot_label = str(bot.user)
+        payload = {
+            "status": state.status,
+            "runtime": "python",
+            "uptime": round(_uptime_seconds(), 3),
+            "bot": bot_label,
+            "mongo": "connected" if _mongo_connected() else "disconnected",
+        }
+        if state.http_status != 200 and application.state.last_bootstrap_error:
+            payload["lastError"] = application.state.last_bootstrap_error
+        return JSONResponse(payload, status_code=state.http_status)
+
+    @application.get("/api/status", include_in_schema=False)
+    async def api_status() -> JSONResponse:
+        """Port of src/index.js /api/status (human-readable diagnostics)."""
+        gateway_ready, booting = _gateway_state()
+        bot = application.state.bot
+        user = bot.user if bot is not None else None
+        if gateway_ready:
+            status = "online"
+        elif booting:
+            status = "booting"
+        elif application.state.last_bootstrap_error:
+            status = "error"
+        else:
+            status = "waiting_for_token"
         return JSONResponse(
             {
-                "status": "ok",
+                "status": status,
                 "runtime": "python",
-                "discord_bot": getattr(application.state, "bot_status", "disabled"),
-                "mongo": getattr(application.state, "mongo_status", "disabled"),
+                "bot": str(user) if user is not None else None,
+                "botId": str(user.id) if user is not None else None,
+                "uptime": round(_uptime_seconds(), 3),
+                "mongo": "connected" if _mongo_connected() else "disconnected",
+                "hasToken": bool(runtime_settings.discord_token),
+                "lastError": application.state.last_bootstrap_error,
             }
         )
 

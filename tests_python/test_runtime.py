@@ -28,12 +28,14 @@ def test_health_endpoint_does_not_disclose_secrets(tmp_path: Path) -> None:
         response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "ok",
-        "runtime": "python",
-        "discord_bot": "disabled",
-        "mongo": "disabled",
-    }
+    payload = response.json()
+    # Node-parity readiness payload: token present, gateway not started yet,
+    # still inside the boot grace window.
+    assert payload["status"] == "starting"
+    assert payload["runtime"] == "python"
+    assert payload["bot"] == "not_ready"
+    assert payload["mongo"] == "disconnected"
+    assert "discord_bot" not in payload
     assert "private-token-value" not in response.text
 
 
@@ -46,7 +48,15 @@ def test_ping_alias_and_readiness(tmp_path: Path) -> None:
 def test_bot_is_not_started_without_explicit_opt_in(tmp_path: Path) -> None:
     settings = make_settings(tmp_path, DISCORD_TOKEN=SAMPLE_BOT_CREDENTIAL)
     with TestClient(create_app(settings)) as client:
-        assert client.get("/health").json()["discord_bot"] == "disabled"
+        payload = client.get("/health").json()
+        assert payload["bot"] == "not_ready"
+        # /api/status mirrors the Node diagnostics shape.
+        status = client.get("/api/status").json()
+        assert status["bot"] is None
+        assert status["botId"] is None
+        # Node /api/status: online | booting | error | waiting_for_token —
+        # it does not consider the boot-grace "starting" state /health uses.
+        assert status["status"] == "waiting_for_token"
 
 
 def test_enable_bot_requires_token(tmp_path: Path) -> None:
