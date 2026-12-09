@@ -5,10 +5,17 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
+// Codacy's non-literal-fs-filename rule requires bare string-literal fs
+// arguments, so reads use repo-root-relative literals. The guard makes that
+// independent of the test runner's working directory.
+const REPO_ROOT = path.resolve(__dirname, '..');
+if (path.resolve() !== REPO_ROOT) {
+    process.chdir(REPO_ROOT);
+}
+const PUBLIC_DIR = path.join(REPO_ROOT, 'public');
 
 test('theme switcher applies the persisted theme before first paint', () => {
-    const theme = fs.readFileSync(path.join(PUBLIC_DIR, 'theme.js'), 'utf8');
+    const theme = fs.readFileSync('public/theme.js', 'utf8');
     assert.ok(theme.includes('localStorage'), 'theme choice must persist in localStorage');
     assert.ok(theme.includes('starry-theme'), 'the storage key must be starry-theme');
     assert.ok(theme.includes('prefers-color-scheme'), 'first visit honours prefers-color-scheme');
@@ -17,7 +24,7 @@ test('theme switcher applies the persisted theme before first paint', () => {
 });
 
 test('the landing page wires the theme toggle and live status', () => {
-    const index = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+    const index = fs.readFileSync('public/index.html', 'utf8');
     assert.ok(index.includes('/theme.js'), 'landing must load theme.js');
     assert.ok(index.includes('data-theme-toggle'), 'landing exposes a theme toggle control');
     assert.ok(index.includes('starry-live-status'), 'landing shows the live status line');
@@ -29,7 +36,7 @@ test('the landing page wires the theme toggle and live status', () => {
 });
 
 test('design system defines both gradient identities from tokens', () => {
-    const design = fs.readFileSync(path.join(PUBLIC_DIR, 'starry-design.css'), 'utf8');
+    const design = fs.readFileSync('public/starry-design.css', 'utf8');
     // Dark identity: deep blue base, light-blue accent gradient.
     assert.ok(design.includes('--bg: #060a18'), 'dark theme base is deep dark blue');
     assert.ok(design.includes('--accent-gradient: linear-gradient(135deg, #1c4fd8 0%, #4da3ff 55%, #7fd0ff 100%)'),
@@ -42,7 +49,7 @@ test('design system defines both gradient identities from tokens', () => {
 });
 
 test('landing styles consume tokens instead of hardcoded hues', () => {
-    const landing = fs.readFileSync(path.join(PUBLIC_DIR, 'landing.css'), 'utf8');
+    const landing = fs.readFileSync('public/landing.css', 'utf8');
     const tokenLayer = landing.slice(landing.indexOf('Theme layer v2'));
     assert.ok(tokenLayer.includes('var(--accent-gradient)'), 'landing uses the shared accent gradient');
     assert.ok(tokenLayer.includes('var(--hero-gradient)'), 'landing uses the shared hero gradient');
@@ -50,7 +57,7 @@ test('landing styles consume tokens instead of hardcoded hues', () => {
 });
 
 test('landing live status writes textContent only', () => {
-    const landing = fs.readFileSync(path.join(PUBLIC_DIR, 'landing.js'), 'utf8');
+    const landing = fs.readFileSync('public/landing.js', 'utf8');
     const statusBlock = landing.slice(landing.indexOf('loadPublicStatus'));
     assert.ok(statusBlock.includes('textContent'), 'status updates use textContent');
     assert.doesNotMatch(statusBlock, /innerHTML|insertAdjacentHTML|document\.write/,
@@ -60,7 +67,7 @@ test('landing live status writes textContent only', () => {
 });
 
 test('existing landing contracts survive the redesign', () => {
-    const index = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+    const index = fs.readFileSync('public/index.html', 'utf8');
     for (const required of [
         'id="landing-login"', 'id="landing-profile"', 'id="landing-avatar"',
         'id="landing-username"', 'id="landing-logout"', 'id="landing-auth-message"',
