@@ -2,8 +2,12 @@
 "use strict";
 
 // Retire the old Firebase Hosting website URL. It remains a compatibility
-// entry point only; every page and API now runs on the canonical Render origin.
-const canonicalOrigin = "https://starry-il8g.onrender.com";
+// entry point only. The canonical origin is same-origin when the site is
+// served by its own domain (the Python runtime serves pages AND the API), and
+// can be pinned explicitly for legacy-host redirects via
+// window.STARRY_CANONICAL_ORIGIN (see docs/CUSTOM_DOMAIN_CLOUDFLARE.md).
+// The Render origin stays only as the last-resort legacy redirect target.
+const canonicalOrigin = window.STARRY_CANONICAL_ORIGIN || "https://starry-il8g.onrender.com";
 const legacyHosts = new Set([
   "manager-bot-96c07.web.app",
   "manager-bot-96c07.firebaseapp.com"
