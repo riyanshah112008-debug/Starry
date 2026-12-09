@@ -78,3 +78,15 @@ test('existing landing contracts survive the redesign', () => {
     }
     assert.doesNotMatch(index, /ambient-3d|starry-ambient/, 'no retired ambient references');
 });
+
+test('the API bridge is same-origin with an explicit canonical-origin override', () => {
+    const bridge = fs.readFileSync('public/firebase-bridge.js', 'utf8');
+    // Same-origin identity: on the site's own domain, API calls never touch
+    // the Render origin.
+    assert.match(bridge, /parsed\.origin !== location\.origin/, 'API calls are same-origin');
+    // The legacy-host redirect target can be pinned to the clean domain.
+    assert.match(bridge, /window\.STARRY_CANONICAL_ORIGIN/, 'canonical origin is overridable');
+    assert.match(bridge, /\|\| "https:\/\/starry-il8g\.onrender\.com"/,
+        'Render origin remains only the last-resort legacy redirect target');
+    assert.doesNotMatch(bridge, /Authorization|localStorage\.setItem/, 'no credential storage');
+});
