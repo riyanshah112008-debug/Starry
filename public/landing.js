@@ -127,4 +127,38 @@
 
   // The callback issues the HttpOnly session cookie before redirecting here.
   window.addEventListener("pageshow", () => loadDiscordProfile());
+  // Live public status from the runtime's /api/status (no secrets in payload).
+  // textContent-only writes; failures degrade to an honest unavailable state.
+  async function loadPublicStatus() {
+    const target = document.querySelector("#starry-live-status");
+    if (!target) return;
+    try {
+      const response = await fetch("/api/status", { headers: { accept: "application/json" } });
+      if (!response.ok) throw new Error("status " + response.status);
+      const data = await response.json();
+      target.textContent = data.status === "online"
+        ? "All systems operational"
+        : "Status: " + String(data.status || "unknown");
+    } catch (_) {
+      target.textContent = "Status updates unavailable";
+    }
+  }
+  loadPublicStatus();
+
+  // Scroll reveals (Mobbin-style product pages); disabled by the design
+  // system under prefers-reduced-motion.
+  const revealables = document.querySelectorAll(".reveal");
+  if (revealables.length && "IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.15 });
+    revealables.forEach(element => observer.observe(element));
+  } else {
+    revealables.forEach(element => element.classList.add("is-visible"));
+  }
 })();
