@@ -5,9 +5,11 @@ const { DEFAULT_DASHBOARD_ORIGINS, getDashboardOrigins } = require('../src/utils
 
 const defaults = getDashboardOrigins({});
 assert.deepEqual(DEFAULT_DASHBOARD_ORIGINS, [
+    'https://starry-3n9.pages.dev',
     'https://starrybot.pages.dev',
     'https://starry-il8g.onrender.com'
 ]);
+assert(defaults.has('https://starry-3n9.pages.dev'), 'live free entry domain must be trusted by default');
 assert(defaults.has('https://starrybot.pages.dev'), 'free clean domain must be trusted by default');
 assert(defaults.has('https://starry-il8g.onrender.com'));
 assert(!defaults.has('https://manager-bot-96c07.web.app'));

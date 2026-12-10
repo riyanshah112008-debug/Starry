@@ -4,7 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
     getBrowserCookieNames, getBrowserSessionToken, getSessionTokenFromRequest,
-    setBrowserSessionCookies, clearBrowserSessionCookies, isValidBrowserCsrfRequest
+    setBrowserSessionCookies, clearBrowserSessionCookies, isValidBrowserCsrfRequest,
+    effectiveHost
 } = require('../src/utils/browserSession');
 
 const sessionToken = 'a'.repeat(64);
@@ -71,6 +72,18 @@ test('browser CSRF check requires a matching double-submit token and same origin
     req.headers['sec-fetch-site'] = 'same-origin';
     req.headers['x-csrf-token'] = 'd'.repeat(64);
     assert.equal(isValidBrowserCsrfRequest(req), false);
+});
+
+test('effectiveHost prefers the first X-Forwarded-Host hop behind the Pages proxy', () => {
+    assert.equal(effectiveHost({ headers: { host: 'starry-il8g.onrender.com', 'x-forwarded-host': 'starry-3n9.pages.dev' } }), 'starry-3n9.pages.dev');
+    // Only the first hop counts: the rest is untrusted client input.
+    assert.equal(effectiveHost({ headers: { host: 'starry-il8g.onrender.com', 'x-forwarded-host': 'starry-3n9.pages.dev, evil.example' } }), 'starry-3n9.pages.dev');
+    // Without a forwarded header the raw Host header wins (direct Render traffic).
+    assert.equal(effectiveHost({ headers: { host: 'starry-il8g.onrender.com' } }), 'starry-il8g.onrender.com');
+    // An empty forwarded header falls back to the raw Host header.
+    assert.equal(effectiveHost({ headers: { host: 'starry-il8g.onrender.com', 'x-forwarded-host': '  ' } }), 'starry-il8g.onrender.com');
+    assert.equal(effectiveHost({ headers: {} }), '');
+    assert.equal(effectiveHost(undefined), '');
 });
 
 test('same-origin check honors X-Forwarded-Host behind the Pages proxy', () => {

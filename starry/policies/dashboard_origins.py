@@ -7,14 +7,16 @@ from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 
-# starrybot.pages.dev is the free clean entry domain: Cloudflare Pages
-# mirrors the Render app through a same-origin proxy. Trusted by default so
-# browser Origin checks pass the moment the Pages deployment goes live. See
+# The free clean entry domains are Cloudflare Pages subdomains: Cloudflare
+# serves the static website and proxies the live-backend prefixes to Render
+# through the same-origin Function. Trusted by default so browser Origin
+# checks pass the moment a Pages deployment goes live. See
 # docs/FREE_DOMAIN_SETUP.md.
 DEFAULT_DASHBOARD_ORIGINS = frozenset(
     {
         "https://manager-bot-96c07.web.app",
         "https://manager-bot-96c07.firebaseapp.com",
+        "https://starry-3n9.pages.dev",
         "https://starrybot.pages.dev",
         "https://starry-il8g.onrender.com",
     }

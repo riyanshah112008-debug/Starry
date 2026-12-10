@@ -1,11 +1,12 @@
 'use strict';
 
-// starrybot.pages.dev is the free clean entry domain: Cloudflare Pages
-// mirrors the Render app through a same-origin proxy (functions/[[path]].js).
-// It is trusted by default so browser Origin checks pass the moment the Pages
-// deployment goes live; the Render origin stays as fallback. See
-// docs/FREE_DOMAIN_SETUP.md.
+// The free clean entry domains are Cloudflare Pages subdomains: Cloudflare
+// serves the static website and proxies the live-backend prefixes to Render
+// through the same-origin Function (functions/[[path]].js). They are trusted
+// by default so browser Origin checks pass the moment a Pages deployment goes
+// live; the Render origin stays as fallback. See docs/FREE_DOMAIN_SETUP.md.
 const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
+    'https://starry-3n9.pages.dev',
     'https://starrybot.pages.dev',
     'https://starry-il8g.onrender.com'
 ]);
