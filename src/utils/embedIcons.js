@@ -205,7 +205,8 @@ function loadPng(name, size) {
     if (pngCache.has(key)) return pngCache.get(key);
     let buffer = null;
     try {
-        buffer = fs.readFileSync(ICON_FILES[name][spec]);
+        const file = ICON_FILES[name][spec];
+        buffer = fs.readFileSync(file);
     } catch (_) {
         buffer = null;
     }
@@ -217,7 +218,8 @@ function loadSvg(name) {
     if (svgCache.has(name)) return svgCache.get(name);
     let buffer = null;
     try {
-        buffer = fs.readFileSync(ICON_FILES[name].svg);
+        const file = ICON_FILES[name].svg;
+        buffer = fs.readFileSync(file);
     } catch (_) {
         buffer = null;
     }
