@@ -18,7 +18,7 @@ const { hasIcon, iconAttachment } = require('../../utils/embedIcons');
 
 const safeIcon = (url) => (url ? String(url) : undefined);
 
-// Starry icon pack: log titles map to their custom icon thumbnail.
+// Starry icon pack: log titles map to their custom icon beside the title.
 const LOG_ICONS = {
     'Member Banned': 'ban',
     'Member Kicked': 'kick',
@@ -26,12 +26,15 @@ const LOG_ICONS = {
     'Member Timed Out': 'timeout',
     'Member Timeout Removed': 'untimeout',
     'Member Warned': 'warn',
+    'Warnings Cleared': 'mod-action',
+    'Channel Messages Purged': 'delete',
     'Channel Locked': 'lockdown',
     'Channel Unlocked': 'unlock',
     'Nickname Updated': 'edit'
 };
 
-// Attaches the matching Starry icon as the embed thumbnail and exposes the
+// Attaches the matching Starry icon as the small embed-author icon beside
+// the title and exposes the
 // attachment on `embed.iconFiles` so every send site can pass
 // `files: embed.iconFiles`. Embeds without a matching icon carry an empty
 // array, so `files: embed.iconFiles` is always safe.
@@ -39,8 +42,13 @@ function applyEmbedIcon(embed, iconName) {
     try {
         if (iconName && hasIcon(iconName)) {
             const attachment = iconAttachment(iconName);
-            embed.setThumbnail(`attachment://${attachment.name}`);
-            embed.iconFiles = [attachment];
+            // Small author icon beside the title (Discord supports
+            // attachment:// for author icon_url), not a large thumbnail.
+            const author = embed.data.author;
+            if (author && author.name) {
+                embed.setAuthor({ name: author.name, url: author.url, iconURL: `attachment://${attachment.name}` });
+                embed.iconFiles = [attachment];
+            }
             return embed;
         }
     } catch (_) {}
@@ -140,7 +148,9 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
     });
     embed.setTimestamp();
 
-    return applyEmbedIcon(embed, LOG_ICONS[title]);
+    // Every log embed carries its feature icon; unknown titles fall back
+    // to the generic moderation shield so none render bare.
+    return applyEmbedIcon(embed, LOG_ICONS[title] || 'mod-action');
 }
 
 // ==========================================
