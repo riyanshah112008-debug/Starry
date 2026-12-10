@@ -14,6 +14,7 @@ from starry.services.moderation_embeds import (
     build_outcome_embed,
     interaction_allowed,
     parse_confirmation_custom_id,
+    moderation_emoji,
 )
 
 
@@ -42,14 +43,17 @@ def test_confirmation_embed_matches_wick_layout() -> None:
         reason="NSFW user",
         case_id=54321,
     )
-    assert payload["author"]["name"] == "\U0001F528 Member Ban Confirmation"
+    assert payload["author"]["name"] == f"{moderation_emoji('ban')} Member Ban Confirmation"
     assert "color" not in payload
-    user_field = field_by_name(payload, "\U0001F464 User")
+    user_field = field_by_name(payload, f"{moderation_emoji('user')} User")
     assert "<@123456789012345678>" in user_field["value"]
-    assert "**User ID:** `123456789012345678`" in user_field["value"]
-    mod_field = field_by_name(payload, "\U0001F6E1\uFE0F Moderator")
+    assert "**ID:** `123456789012345678`" in user_field["value"]
+    assert "\n" not in user_field["value"]
+    mod_field = field_by_name(payload, f"{moderation_emoji('shield')} Moderator")
     assert "<@987654321098765432>" in mod_field["value"]
-    reason_field = field_by_name(payload, "\U0001F4DD Reason")
+    assert "**ID:** `987654321098765432`" in mod_field["value"]
+    assert "\n" not in mod_field["value"]
+    reason_field = field_by_name(payload, f"{moderation_emoji('reason')} Reason")
     assert reason_field["value"] == ">>> NSFW user"
     assert payload["footer"]["text"] == "Starry Moderation Engine \u2022 Case #54321"
     assert payload["timestamp"]
@@ -57,11 +61,11 @@ def test_confirmation_embed_matches_wick_layout() -> None:
 
 def test_confirmation_embed_includes_duration_only_when_given() -> None:
     without = build_confirmation_embed(action="ban", target=TARGET, case_id=1)
-    assert not [f for f in without["fields"] if f["name"] == "\u23F3 Duration"]
+    assert not [f for f in without["fields"] if f["name"] == f"{moderation_emoji('timeout')} Duration"]
     with_duration = build_confirmation_embed(
         action="timeout", target=TARGET, duration="2 hours", case_id=2
     )
-    duration = field_by_name(with_duration, "\u23F3 Duration")
+    duration = field_by_name(with_duration, f"{moderation_emoji('timeout')} Duration")
     assert duration["value"] == "`2 hours`"
     assert duration["inline"] is True
 
@@ -115,14 +119,14 @@ def test_outcome_embed_save_uses_past_title_green() -> None:
     payload = build_outcome_embed(
         action="ban", verdict="save", target=TARGET, moderator=MODERATOR, case_id=54321
     )
-    assert payload["author"]["name"] == "\U0001F528 Member Banned"
+    assert payload["author"]["name"] == f"{moderation_emoji('ban')} Member Banned"
     assert payload["color"] == "#2ECC71"
     assert payload["footer"]["text"] == "Starry Moderation Engine \u2022 Case #54321"
 
 
 def test_outcome_embed_cancel_and_expired_states() -> None:
     cancelled = build_outcome_embed(action="kick", verdict="cancel", case_id=7)
-    assert cancelled["author"]["name"] == "\U0001F6AB Member Kick Cancelled"
+    assert cancelled["author"]["name"] == f"{moderation_emoji('denied')} Member Kick Cancelled"
     assert cancelled["color"] == "#ED4245"
     expired = build_outcome_embed(action="timeout", verdict="expired", case_id=7)
     assert "Expired" in expired["author"]["name"]
@@ -137,6 +141,14 @@ def test_unknown_action_or_verdict_raises() -> None:
         build_outcome_embed(action="ban", verdict="maybe")
     with pytest.raises(ValueError):
         build_confirmation_components(1, "warn")
+
+
+def test_custom_emoji_id_validation_and_fallbacks() -> None:
+    assert moderation_emoji('ban') == '🔨'
+    assert moderation_emoji('ban', {'STARRY_EMOJI_BAN_ID': '123456789012345678'}) == '<:starry_gavel:123456789012345678>'
+    assert moderation_emoji('ban', {'STARRY_EMOJI_BAN_ID': 'bad'}) == '🔨'
+    with pytest.raises(ValueError):
+        moderation_emoji('not-real')
 
 
 def test_confirmation_timeout_is_wick_snappy() -> None:
