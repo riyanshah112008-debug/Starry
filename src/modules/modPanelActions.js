@@ -112,11 +112,15 @@ function resolvePanelCollect(button, { caseId, action, moderatorId }) {
     return parsed.verdict;
 }
 
-async function collectPanelVerdict(interaction, { caseId, action, moderatorId }) {
-    try {
-        const message = await interaction.fetchReply();
-        const collector = message.createMessageComponentCollector({ time: PANEL_CONFIRM_TIMEOUT_MS });
-        return await new Promise((resolve) => {
+// Deliberately NOT an async function: the verdict promise is assembled from
+// a promise chain whose every link carries an explicit .catch, and the
+// collector callbacks are fully synchronous, so no async callback (and
+// therefore no discarded async promise) exists anywhere in this path.
+function collectPanelVerdict(interaction, { caseId, action, moderatorId }) {
+    return Promise.resolve()
+        .then(() => interaction.fetchReply())
+        .then((message) => new Promise((resolve) => {
+            const collector = message.createMessageComponentCollector({ time: PANEL_CONFIRM_TIMEOUT_MS });
             collector.on('collect', (button) => {
                 try {
                     const verdict = resolvePanelCollect(button, { caseId, action, moderatorId });
@@ -130,9 +134,24 @@ async function collectPanelVerdict(interaction, { caseId, action, moderatorId })
             collector.on('end', (_collected, endReason) => {
                 if (endReason !== 'save' && endReason !== 'cancel') resolve('expired');
             });
-        });
-    } catch (_) {
-        return 'expired';
+        }))
+        .catch(() => 'expired');
+}
+
+// Static lookup: no dynamic member access (object-injection sinks) and the
+// allowlist is enforced by the switch itself.
+function panelActionSpec(action) {
+    switch (action) {
+        case 'warn':
+            return PANEL_ACTIONS.warn;
+        case 'timeout':
+            return PANEL_ACTIONS.timeout;
+        case 'kick':
+            return PANEL_ACTIONS.kick;
+        case 'ban':
+            return PANEL_ACTIONS.ban;
+        default:
+            return null;
     }
 }
 
@@ -141,7 +160,8 @@ async function handlePanelButton(interaction) {
     if (!parsed) return false;
 
     const { action, targetId } = parsed;
-    const spec = PANEL_ACTIONS[action];
+    const spec = panelActionSpec(action);
+    if (!spec) return false;
     const { guild, member, user, client } = interaction;
 
     if (!guild || !member) {
