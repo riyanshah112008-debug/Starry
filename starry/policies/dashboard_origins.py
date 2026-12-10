@@ -7,14 +7,15 @@ from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 
-# starrybot.dpdns.org is the free clean domain (DigitalPlat FreeDomain, DNS
-# hosted on Cloudflare, CNAME -> Render). Trusted by default so the origin
-# works the moment DNS goes live. See docs/FREE_DOMAIN_SETUP.md.
+# starrybot.pages.dev is the free clean entry domain: Cloudflare Pages
+# mirrors the Render app through a same-origin proxy. Trusted by default so
+# browser Origin checks pass the moment the Pages deployment goes live. See
+# docs/FREE_DOMAIN_SETUP.md.
 DEFAULT_DASHBOARD_ORIGINS = frozenset(
     {
         "https://manager-bot-96c07.web.app",
         "https://manager-bot-96c07.firebaseapp.com",
-        "https://starrybot.dpdns.org",
+        "https://starrybot.pages.dev",
         "https://starry-il8g.onrender.com",
     }
 )
