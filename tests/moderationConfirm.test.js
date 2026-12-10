@@ -42,11 +42,11 @@ test('confirmation embed mirrors the Wick layout', () => {
     const userField = embed.fields.find(f => f.name === '👤 User');
     assert.ok(userField.value.includes('<@123456789012345678>'));
     assert.ok(userField.value.includes('**ID:** `123456789012345678`'));
-    assert.ok(!userField.value.includes('\\n'), 'username and ID must stay on one line');
+    assert.ok(!userField.value.includes('\n'), 'username and ID must stay on one line');
     const moderatorField = embed.fields.find(f => f.name === `${moderationEmoji('shield')} Moderator`);
     assert.ok(moderatorField.value.includes('wiz_1st'));
     assert.ok(moderatorField.value.includes('**ID:** `987654321098765432`'));
-    assert.ok(!moderatorField.value.includes('\\n'), 'moderator and ID must stay on one line');
+    assert.ok(!moderatorField.value.includes('\n'), 'moderator and ID must stay on one line');
     const reasonField = embed.fields.find(f => f.name === `${moderationEmoji('reason')} Reason`);
     assert.equal(reasonField.value, '>>> NSFW user');
     assert.equal(embed.footer.text, 'Starry Moderation Engine • Case #54321');
@@ -112,7 +112,7 @@ test('outcome embeds: save is green past-tense, cancel red, expired grey', () =>
     const savedUser = saved.fields.find(f => f.name === `${moderationEmoji('user')} User`);
     assert.ok(savedUser);
     assert.ok(savedUser.value.includes('**ID:** `123456789012345678`'));
-    assert.ok(!savedUser.value.includes('\\n'));
+    assert.ok(!savedUser.value.includes('\n'));
 
     const cancelled = mod.buildWickOutcomeEmbed({ action: 'kick', verdict: 'cancel', caseId: 7 }).toJSON();
     assert.equal(cancelled.author.name, `${moderationEmoji('denied')} Member Kick Cancelled`);
