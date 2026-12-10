@@ -9,6 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const mod = require('../src/commands/moderation/mod');
+const { moderationEmoji } = require('../src/utils/moderationEmojis');
 
 const TARGET = { id: '123456789012345678', tag: 'spammer#0001', username: 'spammer' };
 const MODERATOR = { id: '987654321098765432', tag: 'wiz_1st', username: 'wiz_1st' };
@@ -32,30 +33,35 @@ test('confirmation embed mirrors the Wick layout', () => {
         caseId: 54321
     }).toJSON();
 
-    assert.equal(embed.author.name, '🔨 Member Ban Confirmation');
+    assert.equal(embed.author.name, `${moderationEmoji('ban')} Member Ban Confirmation`);
     assert.equal(embed.color, undefined, 'pending confirmation must not show an embed accent strip');
     const names = embed.fields.map(f => f.name);
-    assert.ok(names.includes('👤 User'));
-    assert.ok(names.includes('🛡️ Moderator'));
-    assert.ok(names.includes('📝 Reason'));
+    assert.ok(names.includes(`${moderationEmoji('user')} User`));
+    assert.ok(names.includes(`${moderationEmoji('shield')} Moderator`));
+    assert.ok(names.includes(`${moderationEmoji('reason')} Reason`));
     const userField = embed.fields.find(f => f.name === '👤 User');
     assert.ok(userField.value.includes('<@123456789012345678>'));
-    assert.ok(userField.value.includes('**User ID:** `123456789012345678`'));
-    const reasonField = embed.fields.find(f => f.name === '📝 Reason');
+    assert.ok(userField.value.includes('**ID:** `123456789012345678`'));
+    assert.ok(!userField.value.includes('\n'), 'username and ID must stay on one line');
+    const moderatorField = embed.fields.find(f => f.name === `${moderationEmoji('shield')} Moderator`);
+    assert.ok(moderatorField.value.includes('wiz_1st'));
+    assert.ok(moderatorField.value.includes('**ID:** `987654321098765432`'));
+    assert.ok(!moderatorField.value.includes('\n'), 'moderator and ID must stay on one line');
+    const reasonField = embed.fields.find(f => f.name === `${moderationEmoji('reason')} Reason`);
     assert.equal(reasonField.value, '>>> NSFW user');
     assert.equal(embed.footer.text, 'Starry Moderation Engine • Case #54321');
 });
 
 test('confirmation embed shows duration only when provided', () => {
     const without = mod.buildWickConfirmEmbed({ action: 'ban', target: TARGET, caseId: 1 }).toJSON();
-    assert.ok(!without.fields.some(f => f.name === '⏳ Duration'));
+    assert.ok(!without.fields.some(f => f.name === `${moderationEmoji('timeout')} Duration`));
     const withDuration = mod.buildWickConfirmEmbed({
         action: 'timeout',
         target: TARGET,
         duration: mod.formatWickDuration(120),
         caseId: 2
     }).toJSON();
-    const durationField = withDuration.fields.find(f => f.name === '⏳ Duration');
+    const durationField = withDuration.fields.find(f => f.name === `${moderationEmoji('timeout')} Duration`);
     assert.equal(durationField.value, '`2 hour(s)`');
 });
 
@@ -102,11 +108,14 @@ test('only the commanding moderator may press the buttons', () => {
 
 test('outcome embeds: save is green past-tense, cancel red, expired grey', () => {
     const saved = mod.buildWickOutcomeEmbed({ action: 'ban', verdict: 'save', target: TARGET, caseId: 54321 }).toJSON();
-    assert.equal(saved.author.name, '🔨 Member Banned');
-    assert.ok(saved.fields.some(f => f.name === '👤 User'));
+    assert.equal(saved.author.name, `${moderationEmoji('ban')} Member Banned`);
+    const savedUser = saved.fields.find(f => f.name === `${moderationEmoji('user')} User`);
+    assert.ok(savedUser);
+    assert.ok(savedUser.value.includes('**ID:** `123456789012345678`'));
+    assert.ok(!savedUser.value.includes('\n'));
 
     const cancelled = mod.buildWickOutcomeEmbed({ action: 'kick', verdict: 'cancel', caseId: 7 }).toJSON();
-    assert.equal(cancelled.author.name, '🚫 Member Kick Cancelled');
+    assert.equal(cancelled.author.name, `${moderationEmoji('denied')} Member Kick Cancelled`);
 
     const expired = mod.buildWickOutcomeEmbed({ action: 'timeout', verdict: 'expired', caseId: 7 }).toJSON();
     assert.ok(expired.author.name.includes('Expired'));
@@ -117,6 +126,13 @@ test('unknown actions and verdicts throw instead of silently misbehaving', () =>
     assert.throws(() => mod.buildWickConfirmEmbed({ action: 'nuke', caseId: 1 }), /Unknown moderation action/);
     assert.throws(() => mod.buildWickConfirmComponents(1, 'warn'), /Unknown moderation action/);
     assert.throws(() => mod.buildWickOutcomeEmbed({ action: 'ban', verdict: 'maybe' }), /Unknown confirmation verdict/);
+});
+
+test('Starry custom emoji IDs are validated and have safe fallbacks', () => {
+    assert.equal(moderationEmoji('shield'), '🛡️');
+    assert.equal(moderationEmoji('ban', { STARRY_EMOJI_BAN_ID: '123456789012345678' }), '<:starry_gavel:123456789012345678>');
+    assert.equal(moderationEmoji('ban', { STARRY_EMOJI_BAN_ID: 'not-an-id' }), '🔨');
+    assert.throws(() => moderationEmoji('unknown'), /Unknown Starry moderation emoji/);
 });
 
 test('durations format as wick-style human strings', () => {
