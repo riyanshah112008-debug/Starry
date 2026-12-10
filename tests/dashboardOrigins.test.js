@@ -4,7 +4,11 @@ const assert = require('node:assert/strict');
 const { DEFAULT_DASHBOARD_ORIGINS, getDashboardOrigins } = require('../src/utils/dashboardOrigins');
 
 const defaults = getDashboardOrigins({});
-assert.deepEqual(DEFAULT_DASHBOARD_ORIGINS, ['https://starry-il8g.onrender.com']);
+assert.deepEqual(DEFAULT_DASHBOARD_ORIGINS, [
+    'https://starrybot.is-a.dev',
+    'https://starry-il8g.onrender.com'
+]);
+assert(defaults.has('https://starrybot.is-a.dev'), 'free clean domain must be trusted by default');
 assert(defaults.has('https://starry-il8g.onrender.com'));
 assert(!defaults.has('https://manager-bot-96c07.web.app'));
 assert(!defaults.has('https://manager-bot-96c07.firebaseapp.com'));
