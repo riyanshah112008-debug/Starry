@@ -19,7 +19,7 @@ test('wick actions carry per-action branding', () => {
         assert.ok(spec.emoji, 'emoji required');
         assert.ok(spec.label, 'label required');
         assert.ok(spec.pastTitle, 'past title required');
-        assert.match(spec.color, /^#[0-9A-F]{6}$/i);
+        assert.equal(spec.color, undefined, 'confirmation actions must not define an embed accent color');
     }
 });
 
@@ -33,6 +33,7 @@ test('confirmation embed mirrors the Wick layout', () => {
     }).toJSON();
 
     assert.equal(embed.author.name, '🔨 Member Ban Confirmation');
+    assert.equal(embed.color, undefined, 'pending confirmation must not show an embed accent strip');
     const names = embed.fields.map(f => f.name);
     assert.ok(names.includes('👤 User'));
     assert.ok(names.includes('🛡️ Moderator'));

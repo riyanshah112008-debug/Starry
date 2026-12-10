@@ -31,7 +31,7 @@ def test_every_supported_action_has_wick_branding() -> None:
         assert spec["emoji"]
         assert spec["label"]
         assert spec["past_title"]
-        assert spec["color"].startswith("#")
+        assert "color" not in spec
 
 
 def test_confirmation_embed_matches_wick_layout() -> None:
@@ -43,7 +43,7 @@ def test_confirmation_embed_matches_wick_layout() -> None:
         case_id=54321,
     )
     assert payload["author"]["name"] == "\U0001F528 Member Ban Confirmation"
-    assert payload["color"] == "#ED4245"
+    assert "color" not in payload
     user_field = field_by_name(payload, "\U0001F464 User")
     assert "<@123456789012345678>" in user_field["value"]
     assert "**User ID:** `123456789012345678`" in user_field["value"]

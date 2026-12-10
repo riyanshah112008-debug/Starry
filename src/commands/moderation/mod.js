@@ -121,9 +121,9 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
 const WICK_CONFIRM_TIMEOUT_MS = 60000;
 
 const WICK_ACTIONS = {
-    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned', color: '#ED4245' },
-    kick: { emoji: '👞', label: 'Member Kick', pastTitle: 'Member Kicked', color: '#DA373C' },
-    timeout: { emoji: '⏳', label: 'Member Timeout', pastTitle: 'Member Timed Out', color: '#FAA61A' }
+    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned' },
+    kick: { emoji: '👞', label: 'Member Kick', pastTitle: 'Member Kicked' },
+    timeout: { emoji: '⏳', label: 'Member Timeout', pastTitle: 'Member Timed Out' }
 };
 
 function formatWickDuration(totalMinutes) {
@@ -147,7 +147,6 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
     const spec = getWickAction(action);
 
     const embed = new EmbedBuilder()
-        .setColor(spec.color)
         .setAuthor({ name: `${spec.emoji} ${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
 
     if (target) {

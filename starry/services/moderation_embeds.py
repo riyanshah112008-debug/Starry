@@ -35,19 +35,16 @@ WICK_ACTIONS: dict[str, dict[str, str]] = {
         "emoji": "\U0001F528",
         "label": "Member Ban",
         "past_title": "Member Banned",
-        "color": "#ED4245",
     },
     "kick": {
         "emoji": "\U0001F45E",
         "label": "Member Kick",
         "past_title": "Member Kicked",
-        "color": "#DA373C",
     },
     "timeout": {
         "emoji": "\u23F3",
         "label": "Member Timeout",
         "past_title": "Member Timed Out",
-        "color": "#FAA61A",
     },
 }
 
@@ -107,7 +104,6 @@ def build_confirmation_embed(
         )
 
     return {
-        "color": spec["color"],
         "author": {
             "name": f"{spec['emoji']} {spec['label']} Confirmation",
             "icon_url": None,
