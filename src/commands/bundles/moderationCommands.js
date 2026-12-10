@@ -17,6 +17,12 @@ const { ONE_YEAR_MS } = require('../../utils/contextHelper');
 const ModCase = require('../../models/ModCase');
 const { requirePremium } = require('../../utils/premiumHelper');
 const automodHelper = require('../../utils/automodHelper');
+const {
+    buildConfirmEmbed,
+    buildConfirmComponents,
+    buildOutcomeEmbed,
+    collectConfirmVerdict
+} = require('../../utils/prefixModConfirm');
 
 // Helper to parse duration string like 10m, 1h, 1d to ms
 function parseDuration(str) {
@@ -99,8 +105,32 @@ const commands = [
             }
 
             const reason = ctx.args.slice(1).join(' ') || 'No reason provided';
-            await targetUser.send(`🔨 You were banned from **${ctx.guild.name}**\n**Reason:** ${reason}\n**Moderator:** ${ctx.user.tag}`).catch(() => {});
-            await ctx.guild.members.ban(targetUser.id, { reason: `${reason} | By: ${ctx.user.tag}` });
+            const caseId = Date.now();
+
+            const confirmMessage = await ctx.reply({
+                embeds: [buildConfirmEmbed({ action: 'ban', target: targetUser, moderator: ctx.user, reason, caseId, guild: ctx.guild })],
+                components: [buildConfirmComponents(caseId, 'ban')]
+            });
+            if (!confirmMessage) return;
+
+            const verdict = await collectConfirmVerdict(confirmMessage, { caseId, action: 'ban', moderatorId: ctx.user.id });
+            if (verdict !== 'yes') {
+                return confirmMessage.edit({
+                    embeds: [buildOutcomeEmbed({ action: 'ban', verdict, target: targetUser, moderator: ctx.user, reason, caseId })],
+                    components: []
+                }).catch(() => {});
+            }
+
+            try {
+                await targetUser.send(`🔨 You were banned from **${ctx.guild.name}**\n**Reason:** ${reason}\n**Moderator:** ${ctx.user.tag}`).catch(() => {});
+                await ctx.guild.members.ban(targetUser.id, { reason: `${reason} | By: ${ctx.user.tag}` });
+            } catch (err) {
+                return confirmMessage.edit({
+                    content: `❌ Failed to ban **${targetUser.tag}**. Check my permissions and role position.`,
+                    embeds: [],
+                    components: []
+                }).catch(() => {});
+            }
 
             const embed = new EmbedBuilder()
                 .setColor(config.EMBED_COLORS.DANGER)
@@ -113,7 +143,7 @@ const commands = [
                 )
                 .setFooter({ text: 'Starry Moderation Engine • Prefix: ,' })
                 .setTimestamp();
-            return ctx.reply({ embeds: [embed] });
+            return confirmMessage.edit({ embeds: [embed], components: [] }).catch(() => {});
         }
     },
 
@@ -133,12 +163,39 @@ const commands = [
             if (!userId) return ctx.reply('❌ Provide the User ID to unban: `,unban 123456789012345678`');
 
             const reason = ctx.args.slice(1).join(' ') || 'No reason provided';
+            const targetUser = await ctx.client.users.fetch(userId).catch(() => null);
+            const display = targetUser || { id: userId, tag: `User (${userId})` };
+            const caseId = Date.now();
+
+            const confirmMessage = await ctx.reply({
+                embeds: [buildConfirmEmbed({ action: 'unban', target: display, moderator: ctx.user, reason, caseId, guild: ctx.guild })],
+                components: [buildConfirmComponents(caseId, 'unban')]
+            });
+            if (!confirmMessage) return;
+
+            const verdict = await collectConfirmVerdict(confirmMessage, { caseId, action: 'unban', moderatorId: ctx.user.id });
+            if (verdict !== 'yes') {
+                return confirmMessage.edit({
+                    embeds: [buildOutcomeEmbed({ action: 'unban', verdict, target: display, moderator: ctx.user, reason, caseId })],
+                    components: []
+                }).catch(() => {});
+            }
+
             try {
                 await ctx.guild.members.unban(userId, `${reason} | By: ${ctx.user.tag}`);
-                return ctx.reply(`✅ **Successfully unbanned User ID \`${userId}\`.**`);
             } catch (err) {
-                return ctx.reply(`❌ Could not unban User ID \`${userId}\`. Ensure the ID is valid and currently banned.`);
+                return confirmMessage.edit({
+                    content: `❌ Could not unban User ID \`${userId}\`. Ensure the ID is valid and currently banned.`,
+                    embeds: [],
+                    components: []
+                }).catch(() => {});
             }
+
+            return confirmMessage.edit({
+                content: `✅ **Successfully unbanned ${display.tag} (\`${userId}\`).**`,
+                embeds: [],
+                components: []
+            }).catch(() => {});
         }
     },
 
@@ -216,10 +273,38 @@ const commands = [
             if (!hier.allowed) return ctx.reply(`❌ Cannot kick: **${hier.reason}**`);
 
             const reason = ctx.args.slice(1).join(' ') || 'No reason provided';
-            await targetUser.send(`🚪 You were kicked from **${ctx.guild.name}**\n**Reason:** ${reason}`).catch(() => {});
-            await targetMember.kick(`${reason} | By: ${ctx.user.tag}`);
+            const caseId = Date.now();
 
-            return ctx.reply(`🚪 **Successfully kicked ${targetUser.tag}** from the server.`);
+            const confirmMessage = await ctx.reply({
+                embeds: [buildConfirmEmbed({ action: 'kick', target: targetUser, moderator: ctx.user, reason, caseId, guild: ctx.guild })],
+                components: [buildConfirmComponents(caseId, 'kick')]
+            });
+            if (!confirmMessage) return;
+
+            const verdict = await collectConfirmVerdict(confirmMessage, { caseId, action: 'kick', moderatorId: ctx.user.id });
+            if (verdict !== 'yes') {
+                return confirmMessage.edit({
+                    embeds: [buildOutcomeEmbed({ action: 'kick', verdict, target: targetUser, moderator: ctx.user, reason, caseId })],
+                    components: []
+                }).catch(() => {});
+            }
+
+            try {
+                await targetUser.send(`🚪 You were kicked from **${ctx.guild.name}**\n**Reason:** ${reason}`).catch(() => {});
+                await targetMember.kick(`${reason} | By: ${ctx.user.tag}`);
+            } catch (err) {
+                return confirmMessage.edit({
+                    content: `❌ Failed to kick **${targetUser.tag}**. Check my permissions and role position.`,
+                    embeds: [],
+                    components: []
+                }).catch(() => {});
+            }
+
+            return confirmMessage.edit({
+                content: `🚪 **Successfully kicked ${targetUser.tag}** from the server.`,
+                embeds: [],
+                components: []
+            }).catch(() => {});
         }
     },
 
