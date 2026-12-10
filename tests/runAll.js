@@ -84,10 +84,20 @@ const suites = [
 const timeoutMs = Number(process.env.TEST_SUITE_TIMEOUT_MS) || 60000;
 let passed = 0;
 
+// Run node:test suites in-process (--experimental-test-isolation=none) when
+// the runtime supports it: the default child-process isolation mode
+// intermittently fails with "Unable to deserialize cloned data due to invalid
+// or unsupported version" inside node:internal/test_runner/runner (a Node
+// test-runner IPC bug), which produced random CI failures on otherwise
+// passing suites. In-process isolation removes the IPC hop entirely.
+const noIsolationProbe = spawnSync(process.execPath, ['--experimental-test-isolation=none', '-e', 'process.exit(0)'], { windowsHide: true });
+const testIsolationArgs = noIsolationProbe.status === 0 ? ['--experimental-test-isolation=none'] : [];
+
 for (const [name, ...args] of suites) {
+  const nodeArgs = args[0] === '--test' ? ['--test', ...testIsolationArgs, ...args.slice(1)] : args;
   console.log('\n===== START: ' + name + ' =====');
   const started = Date.now();
-  const result = spawnSync(process.execPath, args, { stdio: 'inherit', env: { ...process.env, STARRY_DISABLE_STREAM_RESOLVER: '1' }, timeout: timeoutMs, windowsHide: true });
+  const result = spawnSync(process.execPath, nodeArgs, { stdio: 'inherit', env: { ...process.env, STARRY_DISABLE_STREAM_RESOLVER: '1' }, timeout: timeoutMs, windowsHide: true });
   const elapsed = ((Date.now() - started) / 1000).toFixed(1);
   if (result.error || result.status !== 0) {
     if (result.error && result.error.code === 'ETIMEDOUT') console.error('\nFAILED: ' + name + ' exceeded ' + (timeoutMs / 1000) + 's and was terminated.');

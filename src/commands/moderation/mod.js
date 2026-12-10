@@ -236,11 +236,15 @@ function resolveWickCollect(button, { caseId, action, moderatorId }) {
     return parsed.verdict;
 }
 
-async function collectWickVerdict(interaction, { caseId, action, moderatorId }) {
-    try {
-        const message = await interaction.fetchReply();
-        const collector = message.createMessageComponentCollector({ time: WICK_CONFIRM_TIMEOUT_MS });
-        return await new Promise((resolve) => {
+// Deliberately NOT an async function: the verdict promise is assembled from
+// a promise chain whose every link carries an explicit .catch, and the
+// collector callbacks are fully synchronous, so no async callback (and
+// therefore no discarded async promise) exists anywhere in this path.
+function collectWickVerdict(interaction, { caseId, action, moderatorId }) {
+    return Promise.resolve()
+        .then(() => interaction.fetchReply())
+        .then((message) => new Promise((resolve) => {
+            const collector = message.createMessageComponentCollector({ time: WICK_CONFIRM_TIMEOUT_MS });
             collector.on('collect', (button) => {
                 try {
                     const verdict = resolveWickCollect(button, { caseId, action, moderatorId });
@@ -254,10 +258,8 @@ async function collectWickVerdict(interaction, { caseId, action, moderatorId }) 
             collector.on('end', (_collected, endReason) => {
                 if (endReason !== 'save' && endReason !== 'cancel') resolve('expired');
             });
-        });
-    } catch (_) {
-        return 'expired';
-    }
+        }))
+        .catch(() => 'expired');
 }
 
 module.exports = {
