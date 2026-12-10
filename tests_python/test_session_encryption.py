@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from starry_py.security.encryption import (
+from starry.security.encryption import (
     OAuthEncryptionConfigurationError,
     decrypt_oauth_secret,
     encrypt_oauth_secret,

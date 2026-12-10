@@ -3,9 +3,9 @@ requires = ["setuptools>=75", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "starry-python"
+name = "starry"
 version = "0.1.0"
-description = "Incremental Python runtime migration for Starry"
+description = "Starry application runtime (Python)"
 readme = "docs/PYTHON_MIGRATION_PLAN.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -26,7 +26,7 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["starry_py*"]
+include = ["starry*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests_python"]

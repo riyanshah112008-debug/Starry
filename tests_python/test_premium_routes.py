@@ -7,8 +7,8 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from starry_py.app import create_app
-from starry_py.config import Settings
+from starry.app import create_app
+from starry.config import Settings
 
 
 OWNER_ID = "1465049039153135639"

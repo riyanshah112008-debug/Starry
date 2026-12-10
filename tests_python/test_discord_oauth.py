@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from starry_py.security.discord_oauth import (
+from starry.security.discord_oauth import (
     DISCORD_OAUTH_ENDPOINT,
     DiscordOAuthError,
     create_discord_authorization_url,

@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from starry_py.persistence.mongo import (
+from starry.persistence.mongo import (
     MongoConfigurationError,
     MongoRuntime,
     MongoUnavailableError,
