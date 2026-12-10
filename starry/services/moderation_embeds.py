@@ -14,6 +14,7 @@ them in a real ``discord.ui.View`` for the live bot.
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -27,22 +28,48 @@ STYLE_DANGER = 4
 
 _WICK_CUSTOM_ID = re.compile(r"^wick_(ban|kick|timeout)_(save|cancel)_(\d+)$")
 
+_EMOJI_DEFINITIONS: dict[str, tuple[str, str, str]] = {
+    "shield": ("starry_shield", "STARRY_EMOJI_SHIELD_ID", "\U0001F6E1\uFE0F"),
+    "ban": ("starry_gavel", "STARRY_EMOJI_BAN_ID", "\U0001F528"),
+    "user": ("starry_user", "STARRY_EMOJI_USER_ID", "\U0001F464"),
+    "identity": ("starry_identity", "STARRY_EMOJI_IDENTITY_ID", "\U0001FAAA"),
+    "timeout": ("starry_timeout", "STARRY_EMOJI_TIMEOUT_ID", "\u23F1\uFE0F"),
+    "kick": ("starry_kick", "STARRY_EMOJI_KICK_ID", "\U0001F6AA"),
+    "approved": ("starry_approved", "STARRY_EMOJI_APPROVED_ID", "\u2705"),
+    "denied": ("starry_denied", "STARRY_EMOJI_DENIED_ID", "\U0001F6AB"),
+    "reason": ("starry_reason", "STARRY_EMOJI_REASON_ID", "\U0001F4DD"),
+}
+
+
+def moderation_emoji(kind: str, environ: Mapping[str, str] | None = None) -> str:
+    """Return a Starry server emoji, or a safe Unicode fallback."""
+    definition = _EMOJI_DEFINITIONS.get(kind)
+    if definition is None:
+        raise ValueError(f"Unknown Starry moderation emoji: {kind!r}")
+    name, env_key, fallback = definition
+    source = os.environ if environ is None else environ
+    emoji_id = str(source.get(env_key, "")).strip()
+    if re.fullmatch(r"\d{17,20}", emoji_id):
+        return f"<:{name}:{emoji_id}>"
+    return fallback
+
+
 # Per-action branding. Titles mirror the Wick screenshot set: the confirmation
 # states the punishment under review, the executed outcome uses the past-tense
 # log title ("Member Banned" etc.) so the reply matches the moderation log.
 WICK_ACTIONS: dict[str, dict[str, str]] = {
     "ban": {
-        "emoji": "\U0001F528",
+        "emoji": moderation_emoji("ban"),
         "label": "Member Ban",
         "past_title": "Member Banned",
     },
     "kick": {
-        "emoji": "\U0001F45E",
+        "emoji": moderation_emoji("kick"),
         "label": "Member Kick",
         "past_title": "Member Kicked",
     },
     "timeout": {
-        "emoji": "\u23F3",
+        "emoji": moderation_emoji("timeout"),
         "label": "Member Timeout",
         "past_title": "Member Timed Out",
     },
@@ -82,25 +109,26 @@ def build_confirmation_embed(
         target_id = target.get("id") or "N/A"
         fields.append(
             {
-                "name": "\U0001F464 User",
-                "value": f"<@{target_id}> (`{target_tag}`)\n**User ID:** `{target_id}`",
+                "name": f"{moderation_emoji('user')} User",
+                "value": f"<@{target_id}> (`{target_tag}`) • **ID:** `{target_id}`",
                 "inline": False,
             }
         )
     if moderator:
         mod_tag = moderator.get("tag") or moderator.get("username") or "Unknown"
+        mod_id = moderator.get("id") or "N/A"
         fields.append(
             {
-                "name": "\U0001F6E1\uFE0F Moderator",
-                "value": f"<@{moderator.get('id')}> (`{mod_tag}`)",
+                "name": f"{moderation_emoji('shield')} Moderator",
+                "value": f"<@{mod_id}> (`{mod_tag}`) • **ID:** `{mod_id}`",
                 "inline": False,
             }
         )
     if duration:
-        fields.append({"name": "\u23F3 Duration", "value": f"`{duration}`", "inline": True})
+        fields.append({"name": f"{moderation_emoji('timeout')} Duration", "value": f"`{duration}`", "inline": True})
     if reason:
         fields.append(
-            {"name": "\U0001F4DD Reason", "value": f">>> {reason}", "inline": False}
+            {"name": f"{moderation_emoji('reason')} Reason", "value": f">>> {reason}", "inline": False}
         )
 
     return {
@@ -183,10 +211,10 @@ def build_outcome_embed(
         author_name = f"{spec['emoji']} {spec['past_title']}"
         color = "#2ECC71"
     elif verdict == "cancel":
-        author_name = f"\U0001F6AB {spec['label']} Cancelled"
+        author_name = f"{moderation_emoji('denied')} {spec['label']} Cancelled"
         color = "#ED4245"
     elif verdict == "expired":
-        author_name = "\u231B Confirmation Expired \u2014 no action taken"
+        author_name = f"{moderation_emoji('timeout')} Confirmation Expired \u2014 no action taken"
         color = _NEUTRAL_COLOR
     else:
         raise ValueError(f"Unknown confirmation verdict: {verdict!r}")
@@ -202,23 +230,24 @@ def build_outcome_embed(
         )
         fields.append(
             {
-                "name": "\U0001F464 User",
-                "value": f"<@{target_id}> (`{target_tag}`)",
+                "name": f"{moderation_emoji('user')} User",
+                "value": f"<@{target_id}> (`{target_tag}`) • **ID:** `{target_id}`",
                 "inline": False,
             }
         )
     if moderator:
         mod_tag = moderator.get("tag") or moderator.get("username") or "Unknown"
+        mod_id = moderator.get("id") or "N/A"
         fields.append(
             {
-                "name": "\U0001F6E1\uFE0F Moderator",
-                "value": f"<@{moderator.get('id')}> (`{mod_tag}`)",
+                "name": f"{moderation_emoji('shield')} Moderator",
+                "value": f"<@{mod_id}> (`{mod_tag}`) • **ID:** `{mod_id}`",
                 "inline": False,
             }
         )
     if reason:
         fields.append(
-            {"name": "\U0001F4DD Reason", "value": f">>> {reason}", "inline": False}
+            {"name": f"{moderation_emoji('reason')} Reason", "value": f">>> {reason}", "inline": False}
         )
 
     return {
