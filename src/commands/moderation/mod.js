@@ -111,6 +111,133 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
     return embed;
 }
 
+// ==========================================
+// 🔨 WICK-STYLE CONFIRMATION PANELS
+// Destructive punishments (ban / kick / timeout) are never applied
+// immediately. The bot first posts a dark confirmation embed with a green
+// Save button and a red Cancel button; only the commanding moderator may
+// press them and unanswered panels expire after 60 seconds.
+// ==========================================
+const WICK_CONFIRM_TIMEOUT_MS = 60000;
+
+const WICK_ACTIONS = {
+    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned', color: '#ED4245' },
+    kick: { emoji: '👞', label: 'Member Kick', pastTitle: 'Member Kicked', color: '#DA373C' },
+    timeout: { emoji: '⏳', label: 'Member Timeout', pastTitle: 'Member Timed Out', color: '#FAA61A' }
+};
+
+function formatWickDuration(totalMinutes) {
+    if (totalMinutes % 1440 === 0) return `${totalMinutes / 1440} day(s)`;
+    if (totalMinutes % 60 === 0) return `${totalMinutes / 60} hour(s)`;
+    return `${totalMinutes} minute(s)`;
+}
+
+function buildWickConfirmEmbed({ action, target, moderator, reason, duration, caseId, guild }) {
+    const spec = WICK_ACTIONS[action];
+    if (!spec) throw new Error(`Unknown moderation action: ${action}`);
+
+    const embed = new EmbedBuilder()
+        .setColor(spec.color)
+        .setAuthor({ name: `${spec.emoji} ${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
+
+    if (target) {
+        const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
+        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
+    }
+    if (moderator) {
+        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+    }
+    if (duration) {
+        embed.addFields({ name: '⏳ Duration', value: `\`${duration}\``, inline: true });
+    }
+    if (reason) {
+        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+    }
+
+    embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
+    embed.setTimestamp();
+    return embed;
+}
+
+function buildWickConfirmComponents(caseId, action) {
+    if (!WICK_ACTIONS[action]) throw new Error(`Unknown moderation action: ${action}`);
+    return new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId(`wick_${action}_save_${caseId}`).setLabel('Save').setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId(`wick_${action}_cancel_${caseId}`).setLabel('Cancel').setStyle(ButtonStyle.Danger)
+    );
+}
+
+function parseWickCustomId(customId) {
+    const match = /^wick_(ban|kick|timeout)_(save|cancel)_(\d+)$/.exec(String(customId || '').trim());
+    if (!match) return null;
+    return { action: match[1], verdict: match[2], caseId: Number(match[3]) };
+}
+
+function wickInteractionAllowed(parsed, userId, moderatorId) {
+    if (!parsed) return false;
+    if (userId == null || moderatorId == null) return false;
+    return String(userId) === String(moderatorId);
+}
+
+function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, caseId, guild }) {
+    const spec = WICK_ACTIONS[action];
+    if (!spec) throw new Error(`Unknown moderation action: ${action}`);
+
+    let authorName;
+    let color;
+    if (verdict === 'save') {
+        authorName = `${spec.emoji} ${spec.pastTitle}`;
+        color = '#2ECC71';
+    } else if (verdict === 'cancel') {
+        authorName = `🚫 ${spec.label} Cancelled`;
+        color = '#ED4245';
+    } else if (verdict === 'expired') {
+        authorName = '⌛ Confirmation Expired — no action taken';
+        color = '#747F8D';
+    } else {
+        throw new Error(`Unknown confirmation verdict: ${verdict}`);
+    }
+
+    const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
+    if (target) {
+        const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
+        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)`, inline: false });
+    }
+    if (moderator) {
+        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+    }
+    if (reason) {
+        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+    }
+    embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
+    embed.setTimestamp();
+    return embed;
+}
+
+async function collectWickVerdict(interaction, { caseId, action, moderatorId }) {
+    try {
+        const message = await interaction.fetchReply();
+        const collector = message.createMessageComponentCollector({ time: WICK_CONFIRM_TIMEOUT_MS });
+        return await new Promise((resolve) => {
+            collector.on('collect', async (button) => {
+                const parsed = parseWickCustomId(button.customId);
+                if (!parsed || parsed.caseId !== caseId || parsed.action !== action || !wickInteractionAllowed(parsed, button.user.id, moderatorId)) {
+                    await button.reply({ content: '❌ Only the commanding moderator can use these buttons.', ephemeral: true }).catch(() => {});
+                    return;
+                }
+                collector.stop(parsed.verdict);
+                await button.deferUpdate().catch(() => {});
+                resolve(parsed.verdict);
+            });
+            collector.on('end', (_collected, endReason) => {
+                if (endReason !== 'save' && endReason !== 'cancel') resolve('expired');
+            });
+        });
+    } catch (_) {
+        return 'expired';
+    }
+}
+
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('mod')
@@ -249,6 +376,19 @@ module.exports = {
                     if (targetMember && !canModerate(targetMember)) return interaction.editReply({ content: '❌ Cannot ban due to role hierarchy.' });
                     if (targetMember && !targetMember.bannable && !isOwner) return interaction.editReply({ content: '❌ Bot lacks permission.' });
 
+                    // Wick-style confirmation: nothing is applied until Save is pressed.
+                    await interaction.editReply({
+                        embeds: [buildWickConfirmEmbed({ action: 'ban', target: targetUser, moderator: user, reason, caseId, guild })],
+                        components: [buildWickConfirmComponents(caseId, 'ban')]
+                    });
+                    const verdict = await collectWickVerdict(interaction, { caseId, action: 'ban', moderatorId: user.id });
+                    if (verdict !== 'save') {
+                        return interaction.editReply({
+                            embeds: [buildWickOutcomeEmbed({ action: 'ban', verdict, target: targetUser, moderator: user, reason, caseId, guild })],
+                            components: []
+                        });
+                    }
+
                     await guild.members.ban(targetUser.id, { reason: `${reason} | By: ${user.tag}`, deleteMessageSeconds: deleteDays * 86400 });
 
                     const logEmbed = buildStarryLogEmbed({
@@ -265,7 +405,7 @@ module.exports = {
                     const logChannel = await getLogCh('moderate');
                     if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed] });
+                    return interaction.editReply({ embeds: [logEmbed], components: [] });
                 }
 
                 case 'unban': {
@@ -306,6 +446,19 @@ module.exports = {
                     if (!targetMember) return interaction.editReply({ content: '❌ User not in server.' });
                     if (!canModerate(targetMember)) return interaction.editReply({ content: '❌ Hierarchy protection triggered.' });
 
+                    // Wick-style confirmation: nothing is applied until Save is pressed.
+                    await interaction.editReply({
+                        embeds: [buildWickConfirmEmbed({ action: 'kick', target: targetUser, moderator: user, reason, caseId, guild })],
+                        components: [buildWickConfirmComponents(caseId, 'kick')]
+                    });
+                    const verdict = await collectWickVerdict(interaction, { caseId, action: 'kick', moderatorId: user.id });
+                    if (verdict !== 'save') {
+                        return interaction.editReply({
+                            embeds: [buildWickOutcomeEmbed({ action: 'kick', verdict, target: targetUser, moderator: user, reason, caseId, guild })],
+                            components: []
+                        });
+                    }
+
                     await targetMember.kick(`${reason} | By: ${user.tag}`);
 
                     const logEmbed = buildStarryLogEmbed({
@@ -322,7 +475,7 @@ module.exports = {
                     const logChannel = await getLogCh('moderate');
                     if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed] });
+                    return interaction.editReply({ embeds: [logEmbed], components: [] });
                 }
 
                 case 'timeout': {
@@ -334,6 +487,19 @@ module.exports = {
 
                     if (!targetMember) return interaction.editReply({ content: '❌ User not in server.' });
                     if (!canModerate(targetMember)) return interaction.editReply({ content: '❌ Hierarchy protection triggered.' });
+
+                    // Wick-style confirmation: nothing is applied until Save is pressed.
+                    await interaction.editReply({
+                        embeds: [buildWickConfirmEmbed({ action: 'timeout', target: targetUser, moderator: user, reason, duration: formatWickDuration(durationMins), caseId, guild })],
+                        components: [buildWickConfirmComponents(caseId, 'timeout')]
+                    });
+                    const verdict = await collectWickVerdict(interaction, { caseId, action: 'timeout', moderatorId: user.id });
+                    if (verdict !== 'save') {
+                        return interaction.editReply({
+                            embeds: [buildWickOutcomeEmbed({ action: 'timeout', verdict, target: targetUser, moderator: user, reason, caseId, guild })],
+                            components: []
+                        });
+                    }
 
                     const durationMs = durationMins * 60 * 1000;
                     const expiresAt = new Date(Date.now() + durationMs);
@@ -356,7 +522,7 @@ module.exports = {
                     const logChannel = await getLogCh('moderate');
                     if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed] });
+                    return interaction.editReply({ embeds: [logEmbed], components: [] });
                 }
 
                 case 'untimeout': {
@@ -587,3 +753,14 @@ module.exports = {
     }
 };
             
+
+// Pure builders exported for parity tests (Wick-style confirmation flow).
+Object.assign(module.exports, {
+    WICK_ACTIONS,
+    buildWickConfirmEmbed,
+    buildWickConfirmComponents,
+    parseWickCustomId,
+    wickInteractionAllowed,
+    buildWickOutcomeEmbed,
+    formatWickDuration
+});
