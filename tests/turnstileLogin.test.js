@@ -76,7 +76,8 @@ test('OAuth login renders the public widget key but never the private secret', a
             assert.match(csp, /form-action 'self' https:\/\/discord\.com/);
             // The inline script's nonce must be the exact one allowed by the CSP.
             const htmlNonce = html.match(/<script nonce="([A-Za-z0-9+/=]+)">/)[1];
-            assert.match(csp, new RegExp(`script-src 'nonce-${htmlNonce.replace(/[+/=]/g, m => `\\${m}`)}'`));
+            const cspNonce = csp.match(/script-src 'nonce-([A-Za-z0-9+/=]+)'/)[1];
+            assert.equal(htmlNonce, cspNonce);
             assert.equal(response.headers.get('cache-control'), 'no-store, private');
         });
     } finally {
