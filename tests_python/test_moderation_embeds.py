@@ -61,7 +61,8 @@ def test_confirmation_embed_matches_wick_layout() -> None:
 
 def test_confirmation_embed_includes_duration_only_when_given() -> None:
     without = build_confirmation_embed(action="ban", target=TARGET, case_id=1)
-    assert not [f for f in without["fields"] if f["name"] == f"{moderation_emoji('timeout')} Duration"]
+    duration_name = f"{moderation_emoji('timeout')} Duration"
+    assert not any(field["name"] == duration_name for field in without["fields"])
     with_duration = build_confirmation_embed(
         action="timeout", target=TARGET, duration="2 hours", case_id=2
     )
@@ -151,7 +152,10 @@ def test_unknown_action_or_verdict_raises() -> None:
 
 def test_custom_emoji_id_validation_and_fallbacks() -> None:
     assert moderation_emoji('ban') == '🔨'
-    assert moderation_emoji('ban', {'STARRY_EMOJI_BAN_ID': '123456789012345678'}) == '<:starry_gavel:123456789012345678>'
+    valid_env = {"STARRY_EMOJI_BAN_ID": "123456789012345678"}
+    assert moderation_emoji("ban", valid_env) == (
+        "<:starry_gavel:123456789012345678>"
+    )
     assert moderation_emoji('ban', {'STARRY_EMOJI_BAN_ID': 'bad'}) == '🔨'
     with pytest.raises(ValueError):
         moderation_emoji('not-real')
