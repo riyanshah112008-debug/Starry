@@ -14,6 +14,7 @@ const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const { randomInt } = require('node:crypto');
 
 const mod = require('../commands/moderation/mod');
+const { moderationEmoji } = require('../utils/moderationEmojis');
 
 const BOT_OWNERS = mod.BOT_OWNERS || [];
 
@@ -64,7 +65,7 @@ async function executePanelAction({ interaction, action, targetId, targetUser, t
             case 'ban':
                 await guild.members.ban(targetId, { reason: reasonLine });
                 return mod.buildStarryLogEmbed({
-                    title: 'Member Banned', emoji: '🔨', color: '#ED4245',
+                    title: 'Member Banned', emoji: moderationEmoji('ban'), color: '#5865F2',
                     target: targetUser, moderator, reason, caseId, guild
                 });
             case 'kick':
