@@ -107,16 +107,20 @@ const commands = [
             const reason = ctx.args.slice(1).join(' ') || 'No reason provided';
             const caseId = Date.now();
 
+            const confirmEmbed = buildConfirmEmbed({ action: 'ban', target: targetUser, moderator: ctx.user, reason, caseId, guild: ctx.guild });
             const confirmMessage = await ctx.reply({
-                embeds: [buildConfirmEmbed({ action: 'ban', target: targetUser, moderator: ctx.user, reason, caseId, guild: ctx.guild })],
+                embeds: [confirmEmbed],
+                files: confirmEmbed.iconFiles,
                 components: [buildConfirmComponents(caseId, 'ban')]
             });
             if (!confirmMessage) return;
 
             const verdict = await collectConfirmVerdict(confirmMessage, { caseId, action: 'ban', moderatorId: ctx.user.id });
             if (verdict !== 'yes') {
+                const outcomeEmbed = buildOutcomeEmbed({ action: 'ban', verdict, target: targetUser, moderator: ctx.user, reason, caseId });
                 return confirmMessage.edit({
-                    embeds: [buildOutcomeEmbed({ action: 'ban', verdict, target: targetUser, moderator: ctx.user, reason, caseId })],
+                    embeds: [outcomeEmbed],
+                    files: outcomeEmbed.iconFiles,
                     components: []
                 }).catch(() => {});
             }
@@ -133,7 +137,7 @@ const commands = [
             }
 
             const embed = new EmbedBuilder()
-                .setColor(config.EMBED_COLORS.DANGER)
+                .setColor(config.EMBED_COLORS.SUCCESS)
                 .setTitle('🔨 Member Banned')
                 .setThumbnail(targetUser.displayAvatarURL({ dynamic: true }))
                 .addFields(
@@ -167,16 +171,20 @@ const commands = [
             const display = targetUser || { id: userId, tag: `User (${userId})` };
             const caseId = Date.now();
 
+            const confirmEmbed = buildConfirmEmbed({ action: 'unban', target: display, moderator: ctx.user, reason, caseId, guild: ctx.guild });
             const confirmMessage = await ctx.reply({
-                embeds: [buildConfirmEmbed({ action: 'unban', target: display, moderator: ctx.user, reason, caseId, guild: ctx.guild })],
+                embeds: [confirmEmbed],
+                files: confirmEmbed.iconFiles,
                 components: [buildConfirmComponents(caseId, 'unban')]
             });
             if (!confirmMessage) return;
 
             const verdict = await collectConfirmVerdict(confirmMessage, { caseId, action: 'unban', moderatorId: ctx.user.id });
             if (verdict !== 'yes') {
+                const outcomeEmbed = buildOutcomeEmbed({ action: 'unban', verdict, target: display, moderator: ctx.user, reason, caseId });
                 return confirmMessage.edit({
-                    embeds: [buildOutcomeEmbed({ action: 'unban', verdict, target: display, moderator: ctx.user, reason, caseId })],
+                    embeds: [outcomeEmbed],
+                    files: outcomeEmbed.iconFiles,
                     components: []
                 }).catch(() => {});
             }
@@ -275,16 +283,20 @@ const commands = [
             const reason = ctx.args.slice(1).join(' ') || 'No reason provided';
             const caseId = Date.now();
 
+            const confirmEmbed = buildConfirmEmbed({ action: 'kick', target: targetUser, moderator: ctx.user, reason, caseId, guild: ctx.guild });
             const confirmMessage = await ctx.reply({
-                embeds: [buildConfirmEmbed({ action: 'kick', target: targetUser, moderator: ctx.user, reason, caseId, guild: ctx.guild })],
+                embeds: [confirmEmbed],
+                files: confirmEmbed.iconFiles,
                 components: [buildConfirmComponents(caseId, 'kick')]
             });
             if (!confirmMessage) return;
 
             const verdict = await collectConfirmVerdict(confirmMessage, { caseId, action: 'kick', moderatorId: ctx.user.id });
             if (verdict !== 'yes') {
+                const outcomeEmbed = buildOutcomeEmbed({ action: 'kick', verdict, target: targetUser, moderator: ctx.user, reason, caseId });
                 return confirmMessage.edit({
-                    embeds: [buildOutcomeEmbed({ action: 'kick', verdict, target: targetUser, moderator: ctx.user, reason, caseId })],
+                    embeds: [outcomeEmbed],
+                    files: outcomeEmbed.iconFiles,
                     components: []
                 }).catch(() => {});
             }

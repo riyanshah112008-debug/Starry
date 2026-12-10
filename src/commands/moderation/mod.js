@@ -14,7 +14,39 @@ const {
 
 const BOT_OWNERS = ['1465049039153135639', '1257676837249617971'];
 
+const { hasIcon, iconAttachment } = require('../../utils/embedIcons');
+
 const safeIcon = (url) => (url ? String(url) : undefined);
+
+// Starry icon pack: log titles map to their custom icon thumbnail.
+const LOG_ICONS = {
+    'Member Banned': 'ban',
+    'Member Kicked': 'kick',
+    'Member Unbanned': 'unban',
+    'Member Timed Out': 'timeout',
+    'Member Timeout Removed': 'untimeout',
+    'Member Warned': 'warn',
+    'Channel Locked': 'lockdown',
+    'Channel Unlocked': 'unlock',
+    'Nickname Updated': 'edit'
+};
+
+// Attaches the matching Starry icon as the embed thumbnail and exposes the
+// attachment on `embed.iconFiles` so every send site can pass
+// `files: embed.iconFiles`. Embeds without a matching icon carry an empty
+// array, so `files: embed.iconFiles` is always safe.
+function applyEmbedIcon(embed, iconName) {
+    try {
+        if (iconName && hasIcon(iconName)) {
+            const attachment = iconAttachment(iconName);
+            embed.setThumbnail(`attachment://${attachment.name}`);
+            embed.iconFiles = [attachment];
+            return embed;
+        }
+    } catch (_) {}
+    embed.iconFiles = [];
+    return embed;
+}
 
 // Extracts human moderator if action was performed via automated bot
 function parseModeratorDisplay(moderator, reason, guild) {
@@ -108,7 +140,7 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
     });
     embed.setTimestamp();
 
-    return embed;
+    return applyEmbedIcon(embed, LOG_ICONS[title]);
 }
 
 // ==========================================
@@ -121,9 +153,9 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
 const WICK_CONFIRM_TIMEOUT_MS = 60000;
 
 const WICK_ACTIONS = {
-    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned' },
-    kick: { emoji: '👞', label: 'Member Kick', pastTitle: 'Member Kicked' },
-    timeout: { emoji: '⏳', label: 'Member Timeout', pastTitle: 'Member Timed Out' }
+    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned', icon: 'ban' },
+    kick: { emoji: '👞', label: 'Member Kick', pastTitle: 'Member Kicked', icon: 'kick' },
+    timeout: { emoji: '⏳', label: 'Member Timeout', pastTitle: 'Member Timed Out', icon: 'timeout' }
 };
 
 function formatWickDuration(totalMinutes) {
@@ -165,7 +197,7 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
 
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    return embed;
+    return applyEmbedIcon(embed, spec.icon);
 }
 
 function buildWickConfirmComponents(caseId, action) {
@@ -219,7 +251,9 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    return embed;
+    // Green (passed) keeps the action icon; cancelled/expired embeds carry no
+    // icon so the red/grey side colour alone signals the outcome.
+    return applyEmbedIcon(embed, verdict === 'save' ? spec.icon : null);
 }
 
 // Fully synchronous: every spawned promise carries its own .catch, so no
@@ -400,14 +434,18 @@ module.exports = {
                     if (targetMember && !targetMember.bannable && !isOwner) return interaction.editReply({ content: '❌ Bot lacks permission.' });
 
                     // Wick-style confirmation: nothing is applied until Save is pressed.
+                    const banConfirmEmbed = buildWickConfirmEmbed({ action: 'ban', target: targetUser, moderator: user, reason, caseId, guild });
                     await interaction.editReply({
-                        embeds: [buildWickConfirmEmbed({ action: 'ban', target: targetUser, moderator: user, reason, caseId, guild })],
+                        embeds: [banConfirmEmbed],
+                        files: banConfirmEmbed.iconFiles,
                         components: [buildWickConfirmComponents(caseId, 'ban')]
                     });
                     const verdict = await collectWickVerdict(interaction, { caseId, action: 'ban', moderatorId: user.id });
                     if (verdict !== 'save') {
+                        const banOutcomeEmbed = buildWickOutcomeEmbed({ action: 'ban', verdict, target: targetUser, moderator: user, reason, caseId, guild });
                         return interaction.editReply({
-                            embeds: [buildWickOutcomeEmbed({ action: 'ban', verdict, target: targetUser, moderator: user, reason, caseId, guild })],
+                            embeds: [banOutcomeEmbed],
+                            files: banOutcomeEmbed.iconFiles,
                             components: []
                         });
                     }
@@ -426,9 +464,9 @@ module.exports = {
                     });
 
                     const logChannel = await getLogCh('moderate');
-                    if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+                    if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed], components: [] });
+                    return interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles, components: [] });
                 }
 
                 case 'unban': {
@@ -455,9 +493,9 @@ module.exports = {
                     });
 
                     const logChannel = await getLogCh('moderate');
-                    if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+                    if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed] });
+                    return interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles });
                 }
 
                 case 'kick': {
@@ -470,14 +508,18 @@ module.exports = {
                     if (!canModerate(targetMember)) return interaction.editReply({ content: '❌ Hierarchy protection triggered.' });
 
                     // Wick-style confirmation: nothing is applied until Save is pressed.
+                    const kickConfirmEmbed = buildWickConfirmEmbed({ action: 'kick', target: targetUser, moderator: user, reason, caseId, guild });
                     await interaction.editReply({
-                        embeds: [buildWickConfirmEmbed({ action: 'kick', target: targetUser, moderator: user, reason, caseId, guild })],
+                        embeds: [kickConfirmEmbed],
+                        files: kickConfirmEmbed.iconFiles,
                         components: [buildWickConfirmComponents(caseId, 'kick')]
                     });
                     const verdict = await collectWickVerdict(interaction, { caseId, action: 'kick', moderatorId: user.id });
                     if (verdict !== 'save') {
+                        const kickOutcomeEmbed = buildWickOutcomeEmbed({ action: 'kick', verdict, target: targetUser, moderator: user, reason, caseId, guild });
                         return interaction.editReply({
-                            embeds: [buildWickOutcomeEmbed({ action: 'kick', verdict, target: targetUser, moderator: user, reason, caseId, guild })],
+                            embeds: [kickOutcomeEmbed],
+                            files: kickOutcomeEmbed.iconFiles,
                             components: []
                         });
                     }
@@ -496,9 +538,9 @@ module.exports = {
                     });
 
                     const logChannel = await getLogCh('moderate');
-                    if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+                    if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed], components: [] });
+                    return interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles, components: [] });
                 }
 
                 case 'timeout': {
@@ -512,14 +554,18 @@ module.exports = {
                     if (!canModerate(targetMember)) return interaction.editReply({ content: '❌ Hierarchy protection triggered.' });
 
                     // Wick-style confirmation: nothing is applied until Save is pressed.
+                    const timeoutConfirmEmbed = buildWickConfirmEmbed({ action: 'timeout', target: targetUser, moderator: user, reason, duration: formatWickDuration(durationMins), caseId, guild });
                     await interaction.editReply({
-                        embeds: [buildWickConfirmEmbed({ action: 'timeout', target: targetUser, moderator: user, reason, duration: formatWickDuration(durationMins), caseId, guild })],
+                        embeds: [timeoutConfirmEmbed],
+                        files: timeoutConfirmEmbed.iconFiles,
                         components: [buildWickConfirmComponents(caseId, 'timeout')]
                     });
                     const verdict = await collectWickVerdict(interaction, { caseId, action: 'timeout', moderatorId: user.id });
                     if (verdict !== 'save') {
+                        const timeoutOutcomeEmbed = buildWickOutcomeEmbed({ action: 'timeout', verdict, target: targetUser, moderator: user, reason, caseId, guild });
                         return interaction.editReply({
-                            embeds: [buildWickOutcomeEmbed({ action: 'timeout', verdict, target: targetUser, moderator: user, reason, caseId, guild })],
+                            embeds: [timeoutOutcomeEmbed],
+                            files: timeoutOutcomeEmbed.iconFiles,
                             components: []
                         });
                     }
@@ -543,9 +589,9 @@ module.exports = {
                     });
 
                     const logChannel = await getLogCh('moderate');
-                    if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+                    if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed], components: [] });
+                    return interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles, components: [] });
                 }
 
                 case 'untimeout': {
@@ -570,9 +616,9 @@ module.exports = {
                     });
 
                     const logChannel = await getLogCh('moderate');
-                    if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+                    if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed] });
+                    return interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles });
                 }
 
                 case 'purge': {
@@ -602,9 +648,9 @@ module.exports = {
                     });
 
                     const logChannel = (await getLogCh('messages')) || (await getLogCh('moderate'));
-                    if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+                    if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed] });
+                    return interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles });
                 }
 
                 case 'warn': {
@@ -626,9 +672,9 @@ module.exports = {
                     });
 
                     const logChannel = await getLogCh('moderate');
-                    if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+                    if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed] });
+                    return interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles });
                 }
 
                 case 'warnings': {
@@ -658,9 +704,9 @@ module.exports = {
                     });
 
                     const logChannel = await getLogCh('moderate');
-                    if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+                    if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed] });
+                    return interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles });
                 }
 
                 case 'panel': {
@@ -709,9 +755,9 @@ module.exports = {
                     });
 
                     const logChannel = await getLogCh('channels') || await getLogCh('moderate');
-                    if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+                    if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed] });
+                    return interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles });
                 }
 
                 case 'unlock': {
@@ -733,9 +779,9 @@ module.exports = {
                     });
 
                     const logChannel = await getLogCh('channels') || await getLogCh('moderate');
-                    if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+                    if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed] });
+                    return interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles });
                 }
 
                 case 'nick': {
@@ -761,9 +807,9 @@ module.exports = {
                     });
 
                     const logChannel = await getLogCh('members') || await getLogCh('moderate');
-                    if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+                    if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
 
-                    return interaction.editReply({ embeds: [logEmbed] });
+                    return interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles });
                 }
 
                 default:
