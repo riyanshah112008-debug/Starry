@@ -11,9 +11,9 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const CONFIRM_TIMEOUT_MS = 60000;
 
 const CONFIRM_ACTIONS = {
-    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned', color: '#ED4245' },
-    unban: { emoji: '🟢', label: 'Member Unban', pastTitle: 'Member Unbanned', color: '#2ECC71' },
-    kick: { emoji: '👟', label: 'Member Kick', pastTitle: 'Member Kicked', color: '#DA373C' }
+    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned' },
+    unban: { emoji: '🟢', label: 'Member Unban', pastTitle: 'Member Unbanned' },
+    kick: { emoji: '👟', label: 'Member Kick', pastTitle: 'Member Kicked' }
 };
 
 // Static lookup only: no dynamic member access (object-injection sinks) and
@@ -36,7 +36,6 @@ function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild })
     const spec = getConfirmAction(action);
 
     const embed = new EmbedBuilder()
-        .setColor(spec.color)
         .setAuthor({
             name: `${spec.emoji} ${spec.label} Confirmation`,
             iconURL: typeof guild?.iconURL === 'function' ? (guild.iconURL({ dynamic: true }) || undefined) : undefined
