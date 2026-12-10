@@ -125,10 +125,20 @@ def build_confirmation_embed(
             }
         )
     if duration:
-        fields.append({"name": f"{moderation_emoji('timeout')} Duration", "value": f"`{duration}`", "inline": True})
+        fields.append(
+            {
+                "name": f"{moderation_emoji('timeout')} Duration",
+                "value": f"`{duration}`",
+                "inline": True,
+            }
+        )
     if reason:
         fields.append(
-            {"name": f"{moderation_emoji('reason')} Reason", "value": f">>> {reason}", "inline": False}
+            {
+                "name": f"{moderation_emoji('reason')} Reason",
+                "value": f">>> {reason}",
+                "inline": False,
+            }
         )
 
     return {
@@ -247,7 +257,11 @@ def build_outcome_embed(
         )
     if reason:
         fields.append(
-            {"name": f"{moderation_emoji('reason')} Reason", "value": f">>> {reason}", "inline": False}
+            {
+                "name": f"{moderation_emoji('reason')} Reason",
+                "value": f">>> {reason}",
+                "inline": False,
+            }
         )
 
     return {
