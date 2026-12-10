@@ -1,0 +1,196 @@
+'use strict';
+// ==========================================
+// ⚖️ STARRY MODERATION CONTROL PANEL BUTTONS (mp_*)
+// The /mod panel subcommand posts persistent buttons (Warn / Timeout / Kick /
+// Ban) with ids mp_<action>_<targetUserId>. Those buttons previously had no
+// handler anywhere — this module executes them with the same permission,
+// hierarchy and Wick-style confirmation rules as the /mod command:
+//   - kick / ban / timeout post a Save/Cancel confirmation embed first;
+//   - warn (non-destructive) executes immediately with a Wick-style log embed;
+//   - only the pressing moderator can use their own confirmation buttons and
+//     unanswered confirmations expire after 60 seconds.
+// ==========================================
+const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+
+const mod = require('../commands/moderation/mod');
+
+const BOT_OWNERS = mod.BOT_OWNERS || [];
+
+const PANEL_ACTIONS = Object.freeze({
+    warn: { permission: 'ModerateMembers', confirm: false },
+    timeout: { permission: 'ModerateMembers', confirm: true, defaultMinutes: 60 },
+    kick: { permission: 'KickMembers', confirm: true },
+    ban: { permission: 'BanMembers', confirm: true }
+});
+
+const PANEL_ID_PATTERN = /^mp_(warn|timeout|kick|ban)_(\d{17,20})$/;
+
+const PANEL_CONFIRM_TIMEOUT_MS = 60000;
+
+function parsePanelButtonId(customId) {
+    const match = PANEL_ID_PATTERN.exec(String(customId || '').trim());
+    if (!match) return null;
+    return { action: match[1], targetId: match[2] };
+}
+
+function buildPanelDenyEmbed(reason) {
+    return new EmbedBuilder()
+        .setColor('#ED4245')
+        .setAuthor({ name: '🛡️ Moderation Panel' })
+        .setDescription(reason);
+}
+
+async function executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator, guild }) {
+    const reasonLine = `${reason} | By: ${moderator.tag} (panel)`;
+    switch (action) {
+        case 'ban':
+            await guild.members.ban(targetId, { reason: reasonLine });
+            return mod.buildStarryLogEmbed({
+                title: 'Member Banned', emoji: '🔨', color: '#ED4245',
+                target: targetUser, moderator, reason, caseId, guild
+            });
+        case 'kick':
+            await targetMember.kick(reasonLine);
+            return mod.buildStarryLogEmbed({
+                title: 'Member Kicked', emoji: '👞', color: '#DA373C',
+                target: targetUser, moderator, reason, caseId, guild
+            });
+        case 'timeout': {
+            const durationMs = PANEL_ACTIONS.timeout.defaultMinutes * 60 * 1000;
+            const expiresAt = new Date(Date.now() + durationMs);
+            await targetMember.timeout(durationMs, reasonLine);
+            return mod.buildStarryLogEmbed({
+                title: 'Member Timed Out', emoji: '⏰', color: '#ED4245',
+                target: targetUser, moderator, reason,
+                duration: mod.formatWickDuration(PANEL_ACTIONS.timeout.defaultMinutes),
+                expiresAt, caseId, guild
+            });
+        }
+        case 'warn':
+            await targetUser.send(`⚠️ You were warned in **${guild.name}** for: ${reason}`).catch(() => null);
+            return mod.buildStarryLogEmbed({
+                title: 'Member Warned', emoji: '⚠️', color: '#FEE75C',
+                target: targetUser, moderator, reason, caseId, guild
+            });
+        default:
+            throw new Error(`Unknown panel action: ${action}`);
+    }
+}
+
+async function collectPanelVerdict(interaction, { caseId, action, moderatorId }) {
+    try {
+        const message = await interaction.fetchReply();
+        const collector = message.createMessageComponentCollector({ time: PANEL_CONFIRM_TIMEOUT_MS });
+        return await new Promise((resolve) => {
+            collector.on('collect', async (button) => {
+                const parsed = mod.parseWickCustomId(button.customId);
+                if (!parsed || parsed.caseId !== caseId || parsed.action !== action || !mod.wickInteractionAllowed(parsed, button.user.id, moderatorId)) {
+                    await button.reply({ content: '❌ Only the pressing moderator can use these buttons.', ephemeral: true }).catch(() => {});
+                    return;
+                }
+                collector.stop(parsed.verdict);
+                await button.deferUpdate().catch(() => {});
+                resolve(parsed.verdict);
+            });
+            collector.on('end', (_collected, endReason) => {
+                if (endReason !== 'save' && endReason !== 'cancel') resolve('expired');
+            });
+        });
+    } catch (_) {
+        return 'expired';
+    }
+}
+
+async function handlePanelButton(interaction) {
+    const parsed = parsePanelButtonId(interaction.customId);
+    if (!parsed) return false;
+
+    const { action, targetId } = parsed;
+    const spec = PANEL_ACTIONS[action];
+    const { guild, member, user, client } = interaction;
+
+    if (!guild || !member) {
+        await interaction.reply({ embeds: [buildPanelDenyEmbed('❌ The moderation panel only works inside a server.')], ephemeral: true }).catch(() => {});
+        return true;
+    }
+    if (!member.permissions.has(PermissionFlagsBits[spec.permission])) {
+        await interaction.reply({ embeds: [buildPanelDenyEmbed('❌ Permission denied.')], ephemeral: true }).catch(() => {});
+        return true;
+    }
+
+    const isOwner = BOT_OWNERS.includes(user.id);
+    const targetUser = await client.users.fetch(targetId).catch(() => ({ id: targetId, tag: `User (${targetId})`, username: `User (${targetId})` }));
+    const targetMember = await guild.members.fetch(targetId).catch(() => null);
+    const reason = 'No reason provided (via Moderation Panel)';
+    const caseId = Math.floor(Math.random() * 90000) + 10000;
+
+    if (targetMember && targetMember.id === user.id) {
+        await interaction.reply({ embeds: [buildPanelDenyEmbed('❌ You cannot moderate yourself.')], ephemeral: true }).catch(() => {});
+        return true;
+    }
+    if (targetMember && !isOwner && targetMember.roles.highest.position >= member.roles.highest.position) {
+        await interaction.reply({ embeds: [buildPanelDenyEmbed('❌ Role hierarchy protection triggered.')], ephemeral: true }).catch(() => {});
+        return true;
+    }
+    if ((action === 'kick' || action === 'timeout') && !targetMember) {
+        await interaction.reply({ embeds: [buildPanelDenyEmbed('❌ User not in server.')], ephemeral: true }).catch(() => {});
+        return true;
+    }
+    if (action === 'ban' && targetMember && !targetMember.bannable && !isOwner) {
+        await interaction.reply({ embeds: [buildPanelDenyEmbed('❌ Bot lacks permission to ban this member.')], ephemeral: true }).catch(() => {});
+        return true;
+    }
+
+    if (!spec.confirm) {
+        // Warn is non-destructive: execute immediately, Wick-style log embed.
+        await interaction.deferReply({ ephemeral: true }).catch(() => {});
+        try {
+            const logEmbed = await executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator: user, guild });
+            const logChannel = typeof client.getLogChannel === 'function' ? await client.getLogChannel(guild, 'moderate').catch(() => null) : null;
+            if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+            await interaction.editReply({ embeds: [logEmbed], components: [] }).catch(() => {});
+        } catch (error) {
+            console.error(`[ModPanel] warn ${targetId} failed:`, error?.message || error);
+            await interaction.editReply({ content: `❌ Failed to warn: \`${error?.message || 'unknown error'}\``, components: [] }).catch(() => {});
+        }
+        return true;
+    }
+
+    // Wick-style confirmation for destructive actions.
+    await interaction.reply({
+        embeds: [mod.buildWickConfirmEmbed({ action, target: targetUser, moderator: user, reason, caseId, guild })],
+        components: [mod.buildWickConfirmComponents(caseId, action)],
+        ephemeral: true
+    }).catch(() => {});
+
+    const verdict = await collectPanelVerdict(interaction, { caseId, action, moderatorId: user.id });
+    if (verdict !== 'save') {
+        await interaction.editReply({
+            embeds: [mod.buildWickOutcomeEmbed({ action, verdict, target: targetUser, moderator: user, reason, caseId, guild })],
+            components: []
+        }).catch(() => {});
+        return true;
+    }
+
+    try {
+        const logEmbed = await executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator: user, guild });
+        const logChannel = typeof client.getLogChannel === 'function' ? await client.getLogChannel(guild, 'moderate').catch(() => null) : null;
+        if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+        await interaction.editReply({ embeds: [logEmbed], components: [] }).catch(() => {});
+    } catch (error) {
+        console.error(`[ModPanel] ${action} ${targetId} failed:`, error?.message || error);
+        await interaction.editReply({ content: `❌ Failed to ${action}: \`${error?.message || 'unknown error'}\``, components: [] }).catch(() => {});
+    }
+    return true;
+}
+
+module.exports = {
+    PANEL_ACTIONS,
+    PANEL_ID_PATTERN,
+    PANEL_CONFIRM_TIMEOUT_MS,
+    parsePanelButtonId,
+    buildPanelDenyEmbed,
+    executePanelAction,
+    collectPanelVerdict,
+    handlePanelButton
+};
