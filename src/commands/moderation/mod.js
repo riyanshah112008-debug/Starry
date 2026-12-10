@@ -238,18 +238,15 @@ async function collectWickVerdict(interaction, { caseId, action, moderatorId }) 
         const message = await interaction.fetchReply();
         const collector = message.createMessageComponentCollector({ time: WICK_CONFIRM_TIMEOUT_MS });
         return await new Promise((resolve) => {
-            // Synchronous collector callback: the async work lives in
-            // resolveWickCollect and every rejection is explicitly handled.
-            collector.on('collect', (button) => {
-                resolveWickCollect(button, { caseId, action, moderatorId })
-                    .then((verdict) => {
-                        if (!verdict) return;
-                        collector.stop(verdict);
-                        resolve(verdict);
-                    })
-                    .catch((error) => {
-                        console.error('[WickConfirm] collect handling failed:', error?.message || error);
-                    });
+            collector.on('collect', async (button) => {
+                try {
+                    const verdict = await resolveWickCollect(button, { caseId, action, moderatorId });
+                    if (!verdict) return;
+                    collector.stop(verdict);
+                    resolve(verdict);
+                } catch (error) {
+                    console.error('[WickConfirm] collect handling failed:', error?.message || error);
+                }
             });
             collector.on('end', (_collected, endReason) => {
                 if (endReason !== 'save' && endReason !== 'cancel') resolve('expired');
