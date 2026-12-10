@@ -77,20 +77,33 @@ async function executePanelAction({ interaction, action, targetId, targetUser, t
     }
 }
 
+async function resolvePanelCollect(button, { caseId, action, moderatorId }) {
+    const parsed = mod.parseWickCustomId(button.customId);
+    if (!parsed || parsed.caseId !== caseId || parsed.action !== action || !mod.wickInteractionAllowed(parsed, button.user.id, moderatorId)) {
+        await button.reply({ content: '❌ Only the pressing moderator can use these buttons.', ephemeral: true }).catch(() => {});
+        return null;
+    }
+    await button.deferUpdate().catch(() => {});
+    return parsed.verdict;
+}
+
 async function collectPanelVerdict(interaction, { caseId, action, moderatorId }) {
     try {
         const message = await interaction.fetchReply();
         const collector = message.createMessageComponentCollector({ time: PANEL_CONFIRM_TIMEOUT_MS });
         return await new Promise((resolve) => {
-            collector.on('collect', async (button) => {
-                const parsed = mod.parseWickCustomId(button.customId);
-                if (!parsed || parsed.caseId !== caseId || parsed.action !== action || !mod.wickInteractionAllowed(parsed, button.user.id, moderatorId)) {
-                    await button.reply({ content: '❌ Only the pressing moderator can use these buttons.', ephemeral: true }).catch(() => {});
-                    return;
-                }
-                collector.stop(parsed.verdict);
-                await button.deferUpdate().catch(() => {});
-                resolve(parsed.verdict);
+            // Synchronous collector callback: async work lives in
+            // resolvePanelCollect and every rejection is explicitly handled.
+            collector.on('collect', (button) => {
+                resolvePanelCollect(button, { caseId, action, moderatorId })
+                    .then((verdict) => {
+                        if (!verdict) return;
+                        collector.stop(verdict);
+                        resolve(verdict);
+                    })
+                    .catch((error) => {
+                        console.error('[ModPanel] collect handling failed:', error?.message || error);
+                    });
             });
             collector.on('end', (_collected, endReason) => {
                 if (endReason !== 'save' && endReason !== 'cancel') resolve('expired');
