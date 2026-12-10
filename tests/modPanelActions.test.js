@@ -9,6 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const panel = require('../src/modules/modPanelActions');
+const { moderationEmoji } = require('../src/utils/moderationEmojis');
 const mod = require('../src/commands/moderation/mod');
 
 test('panel button ids parse for every supported action', () => {
@@ -72,8 +73,13 @@ test('panel confirmation embed carries the Wick layout for panel requests', () =
         reason: 'No reason provided (via Moderation Panel)',
         caseId: 54321
     }).toJSON();
-    assert.equal(embed.author.name, '🔨 Member Ban Confirmation');
-    assert.ok(embed.fields.some(f => f.name === '📝 Reason'));
+    assert.equal(embed.author.name, `${moderationEmoji('ban')} Member Ban Confirmation`);
+    assert.ok(embed.fields.some(f => f.name === `${moderationEmoji('reason')} Reason`));
+    const userField = embed.fields.find(f => f.name === `${moderationEmoji('user')} User`);
+    const moderatorField = embed.fields.find(f => f.name === `${moderationEmoji('shield')} Moderator`);
+    assert.ok(userField.value.includes('**ID:** `123456789012345678`'));
+    assert.ok(moderatorField.value.includes('**ID:** `987654321098765432`'));
+    assert.ok(!userField.value.includes('\\n') && !moderatorField.value.includes('\\n'));
     assert.equal(embed.footer.text, 'Starry Moderation Engine • Case #54321');
 });
 
