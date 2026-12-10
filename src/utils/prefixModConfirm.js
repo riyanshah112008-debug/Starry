@@ -7,13 +7,14 @@
 // explicit .catch, so no discarded async promise exists anywhere here.
 
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { moderationEmoji } = require('./moderationEmojis');
 
 const CONFIRM_TIMEOUT_MS = 60000;
 
 const CONFIRM_ACTIONS = {
-    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned' },
-    unban: { emoji: '🟢', label: 'Member Unban', pastTitle: 'Member Unbanned' },
-    kick: { emoji: '👟', label: 'Member Kick', pastTitle: 'Member Kicked' }
+    ban: { emoji: moderationEmoji('ban'), label: 'Member Ban', pastTitle: 'Member Banned' },
+    unban: { emoji: moderationEmoji('approved'), label: 'Member Unban', pastTitle: 'Member Unbanned' },
+    kick: { emoji: moderationEmoji('kick'), label: 'Member Kick', pastTitle: 'Member Kicked' }
 };
 
 // Static lookup only: no dynamic member access (object-injection sinks) and
@@ -43,20 +44,20 @@ function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild })
 
     if (target) {
         embed.addFields({
-            name: '👤 User',
-            value: `<@${target.id}> (\`${targetTag(target)}\`)\n**User ID:** \`${target.id}\``,
+            name: `${moderationEmoji('user')} User`,
+            value: `<@${target.id}> (\`${targetTag(target)}\`) • **ID:** \`${target.id}\``,
             inline: false
         });
     }
     if (moderator) {
         embed.addFields({
-            name: '🛡️ Moderator',
-            value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`,
+            name: `${moderationEmoji('shield')} Moderator`,
+            value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`) • **ID:** \`${moderator.id}\``,
             inline: false
         });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: `${moderationEmoji('reason')} Reason`, value: `>>> ${reason}`, inline: false });
     }
 
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
@@ -93,10 +94,10 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId 
         authorName = `${spec.emoji} ${spec.pastTitle}`;
         color = '#2ECC71';
     } else if (verdict === 'no') {
-        authorName = `❌ ${spec.label} Cancelled`;
+        authorName = `${moderationEmoji('denied')} ${spec.label} Cancelled`;
         color = '#ED4245';
     } else if (verdict === 'expired') {
-        authorName = '⌛ Confirmation Expired — no action taken';
+        authorName = `${moderationEmoji('timeout')} Confirmation Expired — no action taken`;
         color = '#747F8D';
     } else {
         throw new Error(`Unknown confirmation verdict: ${verdict}`);
@@ -104,17 +105,17 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId 
 
     const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
     if (target) {
-        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${targetTag(target)}\`)`, inline: false });
+        embed.addFields({ name: `${moderationEmoji('user')} User`, value: `<@${target.id}> (\`${targetTag(target)}\`) • **ID:** \`${target.id}\``, inline: false });
     }
     if (moderator) {
         embed.addFields({
-            name: '🛡️ Moderator',
-            value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`,
+            name: `${moderationEmoji('shield')} Moderator`,
+            value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`) • **ID:** \`${moderator.id}\``,
             inline: false
         });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: `${moderationEmoji('reason')} Reason`, value: `>>> ${reason}`, inline: false });
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
