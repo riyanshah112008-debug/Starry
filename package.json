@@ -7,7 +7,8 @@
     "prestart": "npm run deploy || echo 'WARN: pre-start command sync failed; continuing bot startup (sync can be retried via AUTO_DEPLOY_COMMANDS=true or npm run deploy)'.",
     "start": "node src/index.js",
     "deploy": "node deploy-commands.js",
-    "test": "node tests/runAll.js"
+    "test": "node tests/runAll.js",
+    "build:icons": "node scripts/build-icons.mjs"
   },
   "engines": {
     "node": ">=22.12.0"
@@ -28,6 +29,7 @@
     "google-translate-api-x": "^10.6.0",
     "husky": "^9.0.0",
     "kazagumo": "^3.0.0",
+    "kazagumo-spotify": "^2.1.1",
     "libsodium-wrappers": "^0.7.13",
     "mongoose": "^9.13.4",
     "opusscript": "^0.0.8",
@@ -36,7 +38,9 @@
     "shoukaku": "^4.0.0",
     "spotify-url-info": "^3.3.3",
     "tweetnacl": "^1.0.3",
-    "undici": "^6.19.8",
-    "kazagumo-spotify": "^2.1.1"
+    "undici": "^6.19.8"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
   }
 }
