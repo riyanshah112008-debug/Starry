@@ -81,16 +81,7 @@ app.use(cors({
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Setup-Secret', 'X-CSRF-Token']
 }));
 app.use(express.json());
-app.use(express.urlencoded({ extended: true })); 
-
-app.get('/api/multibot/stats', (req, res) => {
-    try {
-        const stats = multiBot.getClusterStats();
-        res.json(stats);
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
+app.use(express.urlencoded({ extended: true }));
 
 app.use(express.static(path.join(__dirname, '../public')));
 // Repository-root static serving removed to prevent source/configuration disclosure.
@@ -226,17 +217,17 @@ app.get('/setup', (req, res) => {
                         const data = await res.json();
                         if (data.success) {
                             msg.className = 'alert success';
-                            msg.innerHTML = '🎉 <strong>' + data.message + '</strong><br>Bot is now connecting to Discord. Refreshing status...';
+                            msg.textContent = '🎉 ' + data.message + ' — Bot is now connecting to Discord. Refreshing status...';
                             setTimeout(() => window.location.reload(), 2500);
                         } else {
                             msg.className = 'alert error';
-                            msg.innerHTML = '❌ <strong>Error:</strong> ' + data.error;
+                            msg.textContent = '❌ Error: ' + data.error;
                             btn.disabled = false;
                             btn.textContent = '⚡ Connect Starry to Discord';
                         }
                     } catch (err) {
                         msg.className = 'alert error';
-                        msg.innerHTML = '❌ Network error: ' + err.message;
+                        msg.textContent = '❌ Network error: ' + err.message;
                         btn.disabled = false;
                         btn.textContent = '⚡ Connect Starry to Discord';
                     }
@@ -814,18 +805,6 @@ const MODULE_INITIALIZERS = [
     { name: 'Celestial Starboard Engine', fn: () => { const { initStarboard } = require('./modules/starboardEngine.js'); initStarboard(client); } },
     { name: 'Dynamic Orbit Voice Engine', fn: () => { const { initTempVoice } = require('./modules/tempVoice.js'); initTempVoice(client); } },
     { name: 'Pinned Channel Sticky Notice Engine', fn: () => { const { initSticky } = require('./modules/stickyEngine.js'); initSticky(client); } },
-    { name: 'Antigravity CLI Auto-Updater', fn: () => {
-        const { exec } = require('child_process');
-        const runAgyUpdate = () => {
-            exec('agy update -y', (err, stdout) => {
-                if (!err && stdout && stdout.includes('Update completed')) {
-                    console.log('✨ [Antigravity Engine] Successfully updated to the latest Antigravity CLI version!');
-                }
-            });
-        };
-        setTimeout(runAgyUpdate, 15000);
-        setInterval(runAgyUpdate, 6 * 60 * 60 * 1000);
-    }},
     { name: 'Native AutoMod Badge Engine', fn: () => require('./modules/nativeAutoMod.js')(client) }
 ];
 
