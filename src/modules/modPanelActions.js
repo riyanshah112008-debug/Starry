@@ -11,6 +11,7 @@
 //     unanswered confirmations expire after 60 seconds.
 // ==========================================
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { randomInt } = require('node:crypto');
 
 const mod = require('../commands/moderation/mod');
 
@@ -40,50 +41,74 @@ function buildPanelDenyEmbed(reason) {
         .setDescription(reason);
 }
 
-async function executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator, guild }) {
-    const reasonLine = `${reason} | By: ${moderator.tag} (panel)`;
+// Static lookup: no dynamic member access (object-injection sinks) and the
+// allowlist is enforced by the switch itself.
+function panelPermissionBit(action) {
     switch (action) {
-        case 'ban':
-            await guild.members.ban(targetId, { reason: reasonLine });
-            return mod.buildStarryLogEmbed({
-                title: 'Member Banned', emoji: '🔨', color: '#ED4245',
-                target: targetUser, moderator, reason, caseId, guild
-            });
-        case 'kick':
-            await targetMember.kick(reasonLine);
-            return mod.buildStarryLogEmbed({
-                title: 'Member Kicked', emoji: '👞', color: '#DA373C',
-                target: targetUser, moderator, reason, caseId, guild
-            });
-        case 'timeout': {
-            const durationMs = PANEL_ACTIONS.timeout.defaultMinutes * 60 * 1000;
-            const expiresAt = new Date(Date.now() + durationMs);
-            await targetMember.timeout(durationMs, reasonLine);
-            return mod.buildStarryLogEmbed({
-                title: 'Member Timed Out', emoji: '⏰', color: '#ED4245',
-                target: targetUser, moderator, reason,
-                duration: mod.formatWickDuration(PANEL_ACTIONS.timeout.defaultMinutes),
-                expiresAt, caseId, guild
-            });
-        }
         case 'warn':
-            await targetUser.send(`⚠️ You were warned in **${guild.name}** for: ${reason}`).catch(() => null);
-            return mod.buildStarryLogEmbed({
-                title: 'Member Warned', emoji: '⚠️', color: '#FEE75C',
-                target: targetUser, moderator, reason, caseId, guild
-            });
+        case 'timeout':
+            return PermissionFlagsBits.ModerateMembers;
+        case 'kick':
+            return PermissionFlagsBits.KickMembers;
+        case 'ban':
+            return PermissionFlagsBits.BanMembers;
         default:
-            throw new Error(`Unknown panel action: ${action}`);
+            return null;
     }
 }
 
-async function resolvePanelCollect(button, { caseId, action, moderatorId }) {
+async function executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator, guild }) {
+    try {
+        const reasonLine = `${reason} | By: ${moderator.tag} (panel)`;
+        switch (action) {
+            case 'ban':
+                await guild.members.ban(targetId, { reason: reasonLine });
+                return mod.buildStarryLogEmbed({
+                    title: 'Member Banned', emoji: '🔨', color: '#ED4245',
+                    target: targetUser, moderator, reason, caseId, guild
+                });
+            case 'kick':
+                await targetMember.kick(reasonLine);
+                return mod.buildStarryLogEmbed({
+                    title: 'Member Kicked', emoji: '👞', color: '#DA373C',
+                    target: targetUser, moderator, reason, caseId, guild
+                });
+            case 'timeout': {
+                const durationMs = PANEL_ACTIONS.timeout.defaultMinutes * 60 * 1000;
+                const expiresAt = new Date(Date.now() + durationMs);
+                await targetMember.timeout(durationMs, reasonLine);
+                return mod.buildStarryLogEmbed({
+                    title: 'Member Timed Out', emoji: '⏰', color: '#ED4245',
+                    target: targetUser, moderator, reason,
+                    duration: mod.formatWickDuration(PANEL_ACTIONS.timeout.defaultMinutes),
+                    expiresAt, caseId, guild
+                });
+            }
+            case 'warn':
+                await targetUser.send(`⚠️ You were warned in **${guild.name}** for: ${reason}`).catch(() => null);
+                return mod.buildStarryLogEmbed({
+                    title: 'Member Warned', emoji: '⚠️', color: '#FEE75C',
+                    target: targetUser, moderator, reason, caseId, guild
+                });
+            default:
+                throw new Error(`Unknown panel action: ${action}`);
+        }
+    } catch (error) {
+        console.error(`[ModPanel] ${action} ${targetId} failed:`, error?.message || error);
+        throw error;
+    }
+}
+
+// Fully synchronous: every spawned promise carries its own .catch, so no
+// async callback (and therefore no discarded async promise) is involved in
+// the collector path.
+function resolvePanelCollect(button, { caseId, action, moderatorId }) {
     const parsed = mod.parseWickCustomId(button.customId);
     if (!parsed || parsed.caseId !== caseId || parsed.action !== action || !mod.wickInteractionAllowed(parsed, button.user.id, moderatorId)) {
-        await button.reply({ content: '❌ Only the pressing moderator can use these buttons.', ephemeral: true }).catch(() => {});
+        button.reply({ content: '❌ Only the pressing moderator can use these buttons.', ephemeral: true }).catch(() => {});
         return null;
     }
-    await button.deferUpdate().catch(() => {});
+    button.deferUpdate().catch(() => {});
     return parsed.verdict;
 }
 
@@ -92,9 +117,9 @@ async function collectPanelVerdict(interaction, { caseId, action, moderatorId })
         const message = await interaction.fetchReply();
         const collector = message.createMessageComponentCollector({ time: PANEL_CONFIRM_TIMEOUT_MS });
         return await new Promise((resolve) => {
-            collector.on('collect', async (button) => {
+            collector.on('collect', (button) => {
                 try {
-                    const verdict = await resolvePanelCollect(button, { caseId, action, moderatorId });
+                    const verdict = resolvePanelCollect(button, { caseId, action, moderatorId });
                     if (!verdict) return;
                     collector.stop(verdict);
                     resolve(verdict);
@@ -123,7 +148,8 @@ async function handlePanelButton(interaction) {
         await interaction.reply({ embeds: [buildPanelDenyEmbed('❌ The moderation panel only works inside a server.')], ephemeral: true }).catch(() => {});
         return true;
     }
-    if (!member.permissions.has(PermissionFlagsBits[spec.permission])) {
+    const requiredBit = panelPermissionBit(action);
+    if (!requiredBit || !member.permissions.has(requiredBit)) {
         await interaction.reply({ embeds: [buildPanelDenyEmbed('❌ Permission denied.')], ephemeral: true }).catch(() => {});
         return true;
     }
@@ -132,7 +158,8 @@ async function handlePanelButton(interaction) {
     const targetUser = await client.users.fetch(targetId).catch(() => ({ id: targetId, tag: `User (${targetId})`, username: `User (${targetId})` }));
     const targetMember = await guild.members.fetch(targetId).catch(() => null);
     const reason = 'No reason provided (via Moderation Panel)';
-    const caseId = Math.floor(Math.random() * 90000) + 10000;
+    // Cryptographically secure source for the human-readable case id.
+    const caseId = randomInt(10000, 100000);
 
     if (targetMember && targetMember.id === user.id) {
         await interaction.reply({ embeds: [buildPanelDenyEmbed('❌ You cannot moderate yourself.')], ephemeral: true }).catch(() => {});
