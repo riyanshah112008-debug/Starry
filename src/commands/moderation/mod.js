@@ -223,13 +223,16 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
     return embed;
 }
 
-async function resolveWickCollect(button, { caseId, action, moderatorId }) {
+// Fully synchronous: every spawned promise carries its own .catch, so no
+// async callback (and therefore no discarded async promise) is involved in
+// the collector path.
+function resolveWickCollect(button, { caseId, action, moderatorId }) {
     const parsed = parseWickCustomId(button.customId);
     if (!parsed || parsed.caseId !== caseId || parsed.action !== action || !wickInteractionAllowed(parsed, button.user.id, moderatorId)) {
-        await button.reply({ content: '❌ Only the commanding moderator can use these buttons.', ephemeral: true }).catch(() => {});
+        button.reply({ content: '❌ Only the commanding moderator can use these buttons.', ephemeral: true }).catch(() => {});
         return null;
     }
-    await button.deferUpdate().catch(() => {});
+    button.deferUpdate().catch(() => {});
     return parsed.verdict;
 }
 
@@ -238,9 +241,9 @@ async function collectWickVerdict(interaction, { caseId, action, moderatorId }) 
         const message = await interaction.fetchReply();
         const collector = message.createMessageComponentCollector({ time: WICK_CONFIRM_TIMEOUT_MS });
         return await new Promise((resolve) => {
-            collector.on('collect', async (button) => {
+            collector.on('collect', (button) => {
                 try {
-                    const verdict = await resolveWickCollect(button, { caseId, action, moderatorId });
+                    const verdict = resolveWickCollect(button, { caseId, action, moderatorId });
                     if (!verdict) return;
                     collector.stop(verdict);
                     resolve(verdict);
