@@ -18,6 +18,7 @@ const ModCase = require('../../models/ModCase');
 const { requirePremium } = require('../../utils/premiumHelper');
 const automodHelper = require('../../utils/automodHelper');
 const {
+    applyEmbedIcon,
     buildConfirmEmbed,
     buildConfirmComponents,
     buildOutcomeEmbed,
@@ -136,18 +137,20 @@ const commands = [
                 }).catch(() => {});
             }
 
-            const embed = new EmbedBuilder()
-                .setColor(config.EMBED_COLORS.SUCCESS)
-                .setTitle('🔨 Member Banned')
-                .setThumbnail(targetUser.displayAvatarURL({ dynamic: true }))
-                .addFields(
-                    { name: '👤 User', value: `${targetUser.tag} (\`${targetUser.id}\`)`, inline: true },
-                    { name: '🛡️ Moderator', value: `${ctx.user.tag}`, inline: true },
-                    { name: '📝 Reason', value: `>>> ${reason}`, inline: false }
-                )
-                .setFooter({ text: 'Starry Moderation Engine • Prefix: ,' })
-                .setTimestamp();
-            return confirmMessage.edit({ embeds: [embed], components: [] }).catch(() => {});
+            const embed = applyEmbedIcon(
+                new EmbedBuilder()
+                    .setColor(config.EMBED_COLORS.SUCCESS)
+                    .setAuthor({ name: '🔨 Member Banned' })
+                    .addFields(
+                        { name: '👤 User', value: `${targetUser.tag} (\`${targetUser.id}\`)`, inline: true },
+                        { name: '🛡️ Moderator', value: `${ctx.user.tag}`, inline: true },
+                        { name: '📝 Reason', value: `>>> ${reason}`, inline: false }
+                    )
+                    .setFooter({ text: 'Starry Moderation Engine • Prefix: ,' })
+                    .setTimestamp(),
+                'ban'
+            );
+            return confirmMessage.edit({ embeds: [embed], files: embed.iconFiles, components: [] }).catch(() => {});
         }
     },
 
@@ -670,13 +673,16 @@ const commands = [
             await ch.delete();
             await newCh.setPosition(pos);
 
-            const embed = new EmbedBuilder()
-                .setColor(config.EMBED_COLORS.PRIMARY)
-                .setTitle('💣 Channel Nuked')
-                .setDescription(`This channel was completely sanitized and recreated by ${ctx.user}.`)
-                .setImage('https://media.tenor.com/giN_G-s7Z08AAAAC/explosion-anime.gif')
-                .setTimestamp();
-            return newCh.send({ embeds: [embed] });
+            const embed = applyEmbedIcon(
+                new EmbedBuilder()
+                    .setColor(config.EMBED_COLORS.PRIMARY)
+                    .setAuthor({ name: '💣 Channel Nuked' })
+                    .setDescription(`This channel was completely sanitized and recreated by ${ctx.user}.`)
+                    .setImage('https://media.tenor.com/giN_G-s7Z08AAAAC/explosion-anime.gif')
+                    .setTimestamp(),
+                'delete'
+            );
+            return newCh.send({ embeds: [embed], files: embed.iconFiles });
         }
     },
 
