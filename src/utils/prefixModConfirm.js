@@ -18,15 +18,21 @@ const CONFIRM_ACTIONS = {
     kick: { emoji: '👟', label: 'Member Kick', pastTitle: 'Member Kicked', icon: 'kick' }
 };
 
-// Attaches the matching Starry icon as the embed thumbnail and exposes the
+// Attaches the matching Starry icon as the small embed-author icon beside
+// the title and exposes the
 // attachment on `embed.iconFiles` so send sites can pass
 // `files: embed.iconFiles` (always safe: empty array when no icon applies).
 function applyEmbedIcon(embed, iconName) {
     try {
         if (iconName && hasIcon(iconName)) {
             const attachment = iconAttachment(iconName);
-            embed.setThumbnail(`attachment://${attachment.name}`);
-            embed.iconFiles = [attachment];
+            // Small author icon beside the title (Discord supports
+            // attachment:// for author icon_url), not a large thumbnail.
+            const author = embed.data.author;
+            if (author && author.name) {
+                embed.setAuthor({ name: author.name, url: author.url, iconURL: `attachment://${attachment.name}` });
+                embed.iconFiles = [attachment];
+            }
             return embed;
         }
     } catch (_) {}
@@ -181,6 +187,7 @@ function collectConfirmVerdict(message, { caseId, action, moderatorId }) {
 module.exports = {
     CONFIRM_ACTIONS,
     CONFIRM_TIMEOUT_MS,
+    applyEmbedIcon,
     buildConfirmEmbed,
     buildConfirmComponents,
     buildOutcomeEmbed,
