@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { moderationEmoji } = require('../src/utils/moderationEmojis');
 const {
     buildConfirmEmbed,
     buildConfirmComponents,
@@ -46,16 +47,22 @@ const target = { id: '123', tag: 'target#1' };
 const moderator = { id: '111', tag: 'mod#1' };
 const confirmEmbed = buildConfirmEmbed({ action: 'ban', target, moderator, reason: 'rule breaking', caseId: 7 });
 const confirmData = confirmEmbed.data;
-assert.equal(confirmData.author.name, '🔨 Member Ban Confirmation');
+assert.equal(confirmData.author.name, `${moderationEmoji('ban')} Member Ban Confirmation`);
 assert.equal(confirmData.color, undefined, 'pending confirmation must not show an embed accent strip');
-assert.ok(confirmData.fields.some(f => f.name === '👤 User'));
-assert.ok(confirmData.fields.some(f => f.name === '🛡️ Moderator'));
+const prefixUser = confirmData.fields.find(f => f.name === `${moderationEmoji('user')} User`);
+assert.ok(prefixUser);
+assert.ok(prefixUser.value.includes('**ID:** `123`'));
+assert.ok(!prefixUser.value.includes('\n'));
+const prefixModerator = confirmData.fields.find(f => f.name === `${moderationEmoji('shield')} Moderator`);
+assert.ok(prefixModerator);
+assert.ok(prefixModerator.value.includes('**ID:** `111`'));
+assert.ok(!prefixModerator.value.includes('\n'));
 assert.ok(confirmData.fields.some(f => f.value.includes('rule breaking')));
 
 const yesEmbed = buildOutcomeEmbed({ action: 'kick', verdict: 'yes', target, moderator, reason: 'r', caseId: 7 });
-assert.equal(yesEmbed.data.author.name, '👟 Member Kicked');
+assert.equal(yesEmbed.data.author.name, `${moderationEmoji('kick')} Member Kicked`);
 const noEmbed = buildOutcomeEmbed({ action: 'kick', verdict: 'no', target, moderator, reason: 'r', caseId: 7 });
-assert.equal(noEmbed.data.author.name, '❌ Member Kick Cancelled');
+assert.equal(noEmbed.data.author.name, `${moderationEmoji('denied')} Member Kick Cancelled`);
 const expiredEmbed = buildOutcomeEmbed({ action: 'unban', verdict: 'expired', target, moderator, reason: 'r', caseId: 7 });
 assert.match(expiredEmbed.data.author.name, /Expired/);
 assert.throws(() => buildOutcomeEmbed({ action: 'ban', verdict: 'maybe' }), /Unknown confirmation verdict/);
