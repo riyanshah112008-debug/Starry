@@ -691,6 +691,17 @@ NaN
             if (interaction.isButton() || interaction.isStringSelectMenu()) {
                 const customId = interaction.customId;
 
+                // Moderation Control Panel buttons (Warn/Timeout/Kick/Ban) —
+                // Wick-style confirmations via src/modules/modPanelActions.js.
+                if (customId.startsWith('mp_')) {
+                    const modPanelActions = require('./modPanelActions');
+                    const handled = await modPanelActions.handlePanelButton(interaction).catch((error) => {
+                        console.error('[ModPanel] button handling failed:', error?.message || error);
+                        return interaction.reply({ content: '❌ The moderation panel action failed.', ephemeral: true }).catch(() => {});
+                    });
+                    if (handled) return;
+                }
+
                 // Persistent components must not be rejected by an artificial timer.
                 // 🖥️ Starry Autonomous Bot Studio: Code in Local Termux Workspace Button
                 if (customId.startsWith('botstudio_local_')) {

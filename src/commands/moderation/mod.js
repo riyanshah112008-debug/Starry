@@ -778,9 +778,11 @@ module.exports = {
 };
             
 
-// Pure builders exported for parity tests (Wick-style confirmation flow).
+// Pure builders exported for parity tests and the panel button module.
 Object.assign(module.exports, {
+    BOT_OWNERS,
     WICK_ACTIONS,
+    buildStarryLogEmbed,
     buildWickConfirmEmbed,
     buildWickConfirmComponents,
     parseWickCustomId,
