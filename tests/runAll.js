@@ -63,6 +63,7 @@ const suites = [
   ['Backend URL policy', '--test', 'tests/backendUrlPolicy.test.js'],
   ['Frontend DOM policy', '--test', 'tests/frontendDomPolicy.test.js'],
   ['Pages entry proxy policy', '--test', 'tests/pagesProxy.test.js'],
+  ['Prefix moderation confirmations', '--test', 'tests/prefixModConfirm.test.js'],
   ['Wick moderation confirmations', '--test', 'tests/moderationConfirm.test.js'],
   ['Moderation panel buttons', '--test', 'tests/modPanelActions.test.js'],
   ['Website redesign contracts', '--test', 'tests/websiteRedesign.test.js'],
