@@ -13,6 +13,7 @@ const {
     AttachmentBuilder
 } = require('discord.js');
 const config = require('../../config');
+const { moderationEmoji } = require('../../utils/moderationEmojis');
 const { ONE_YEAR_MS } = require('../../utils/contextHelper');
 const ModCase = require('../../models/ModCase');
 const { requirePremium } = require('../../utils/premiumHelper');
@@ -133,13 +134,13 @@ const commands = [
             }
 
             const embed = new EmbedBuilder()
-                .setColor(config.EMBED_COLORS.DANGER)
-                .setTitle('🔨 Member Banned')
+                .setColor(config.EMBED_COLORS.PRIMARY)
+                .setTitle(`${moderationEmoji('ban')} Member Banned`)
                 .setThumbnail(targetUser.displayAvatarURL({ dynamic: true }))
                 .addFields(
-                    { name: '👤 User', value: `${targetUser.tag} (\`${targetUser.id}\`)`, inline: true },
-                    { name: '🛡️ Moderator', value: `${ctx.user.tag}`, inline: true },
-                    { name: '📝 Reason', value: `>>> ${reason}`, inline: false }
+                    { name: `${moderationEmoji('user')} User`, value: `<@${targetUser.id}> (\`${targetUser.tag}\`) • **ID:** \`${targetUser.id}\``, inline: true },
+                    { name: `${moderationEmoji('shield')} Moderator`, value: `<@${ctx.user.id}> (\`${ctx.user.tag}\`) • **ID:** \`${ctx.user.id}\``, inline: true },
+                    { name: `${moderationEmoji('reason')} Reason`, value: `>>> ${reason}`, inline: false }
                 )
                 .setFooter({ text: 'Starry Moderation Engine • Prefix: ,' })
                 .setTimestamp();
