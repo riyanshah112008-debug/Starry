@@ -52,11 +52,11 @@ assert.equal(confirmData.color, undefined, 'pending confirmation must not show a
 const prefixUser = confirmData.fields.find(f => f.name === `${moderationEmoji('user')} User`);
 assert.ok(prefixUser);
 assert.ok(prefixUser.value.includes('**ID:** `123`'));
-assert.ok(!prefixUser.value.includes('\\n'));
+assert.ok(!prefixUser.value.includes('\n'));
 const prefixModerator = confirmData.fields.find(f => f.name === `${moderationEmoji('shield')} Moderator`);
 assert.ok(prefixModerator);
 assert.ok(prefixModerator.value.includes('**ID:** `111`'));
-assert.ok(!prefixModerator.value.includes('\\n'));
+assert.ok(!prefixModerator.value.includes('\n'));
 assert.ok(confirmData.fields.some(f => f.value.includes('rule breaking')));
 
 const yesEmbed = buildOutcomeEmbed({ action: 'kick', verdict: 'yes', target, moderator, reason: 'r', caseId: 7 });
