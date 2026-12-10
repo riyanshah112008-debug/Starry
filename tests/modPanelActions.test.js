@@ -79,7 +79,7 @@ test('panel confirmation embed carries the Wick layout for panel requests', () =
     const moderatorField = embed.fields.find(f => f.name === `${moderationEmoji('shield')} Moderator`);
     assert.ok(userField.value.includes('**ID:** `123456789012345678`'));
     assert.ok(moderatorField.value.includes('**ID:** `987654321098765432`'));
-    assert.ok(!userField.value.includes('\\n') && !moderatorField.value.includes('\\n'));
+    assert.ok(!userField.value.includes('\n') && !moderatorField.value.includes('\n'));
     assert.equal(embed.footer.text, 'Starry Moderation Engine • Case #54321');
 });
 
