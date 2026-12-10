@@ -39,7 +39,7 @@ test('confirmation embed mirrors the Wick layout', () => {
     assert.ok(names.includes(`${moderationEmoji('user')} User`));
     assert.ok(names.includes(`${moderationEmoji('shield')} Moderator`));
     assert.ok(names.includes(`${moderationEmoji('reason')} Reason`));
-    const userField = embed.fields.find(f => f.name === '👤 User');
+    const userField = embed.fields.find(f => f.name === `${moderationEmoji('user')} User`);
     assert.ok(userField.value.includes('<@123456789012345678>'));
     assert.ok(userField.value.includes('**ID:** `123456789012345678`'));
     assert.ok(!userField.value.includes('\n'), 'username and ID must stay on one line');
@@ -67,11 +67,11 @@ test('completed ban log uses Starry indigo and compact actor details', () => {
     const targetField = embed.fields.find(f => f.name === `${moderationEmoji('user')} Target User`);
     const moderatorField = embed.fields.find(f => f.name === `${moderationEmoji('shield')} Moderator`);
     assert.ok(targetField.value.includes('spammer#0001'));
-    assert.ok(targetField.value.includes('**ID:** \`123456789012345678\`'));
-    assert.ok(!targetField.value.includes('\\n'));
+    assert.ok(targetField.value.includes('**ID:** `123456789012345678`'));
+    assert.ok(!targetField.value.includes('\n'));
     assert.ok(moderatorField.value.includes('wiz_1st'));
-    assert.ok(moderatorField.value.includes('**ID:** \`987654321098765432\`'));
-    assert.ok(!moderatorField.value.includes('\\n'));
+    assert.ok(moderatorField.value.includes('**ID:** `987654321098765432`'));
+    assert.ok(!moderatorField.value.includes('\n'));
 });
 
 test('confirmation embed shows duration only when provided', () => {
