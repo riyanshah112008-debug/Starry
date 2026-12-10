@@ -11,6 +11,7 @@ const {
     PermissionFlagsBits, 
     ChannelType 
 } = require('discord.js');
+const { moderationEmoji } = require('../../utils/moderationEmojis');
 
 const BOT_OWNERS = ['1465049039153135639', '1257676837249617971'];
 
@@ -64,7 +65,7 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
     const guildAvatar = guild?.iconURL();
 
     const embed = new EmbedBuilder()
-        .setColor(color || '#ED4245')
+        .setColor(color || '#5865F2')
         .setAuthor({ 
             name: `${emoji ? emoji + ' ' : ''}${title}`, 
             iconURL: safeIcon(targetAvatar)
@@ -73,27 +74,28 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
     if (target) {
         const targetTag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
         const targetId = target.id || 'N/A';
-        embed.addFields({ name: '👤 Target User', value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
+        embed.addFields({ name: `${moderationEmoji('user')} Target User`, value: `<@${targetId}> (\`${targetTag}\`) • **ID:** \`${targetId}\``, inline: false });
     }
 
     const modValue = parseModeratorDisplay(moderator, reason, guild);
-    embed.addFields({ name: '🛡️ Moderator', value: modValue, inline: false });
+    const moderatorId = moderator?.id ? ` • **ID:** \`${moderator.id}\`` : '';
+    embed.addFields({ name: `${moderationEmoji('shield')} Moderator`, value: `${modValue}${moderatorId}`, inline: false });
 
     if (caseId) {
-        embed.addFields({ name: '🏷️ Case ID', value: `\`#${caseId}\``, inline: true });
+        embed.addFields({ name: `${moderationEmoji('identity')} Case ID`, value: `\`#${caseId}\``, inline: true });
     }
 
     if (duration) {
-        embed.addFields({ name: '⏳ Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: `${moderationEmoji('timeout')} Duration`, value: `\`${duration}\``, inline: true });
     }
 
     if (expiresAt) {
         const timestamp = Math.floor(new Date(expiresAt).getTime() / 1000);
-        embed.addFields({ name: '⏰ Until', value: `<t:${timestamp}:F> (<t:${timestamp}:R>)`, inline: true });
+        embed.addFields({ name: `${moderationEmoji('timeout')} Until`, value: `<t:${timestamp}:F> (<t:${timestamp}:R>)`, inline: true });
     }
 
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: `${moderationEmoji('reason')} Reason`, value: `>>> ${reason}`, inline: false });
     }
 
     if (extraFields.length > 0) {
@@ -121,9 +123,9 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
 const WICK_CONFIRM_TIMEOUT_MS = 60000;
 
 const WICK_ACTIONS = {
-    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned' },
-    kick: { emoji: '👞', label: 'Member Kick', pastTitle: 'Member Kicked' },
-    timeout: { emoji: '⏳', label: 'Member Timeout', pastTitle: 'Member Timed Out' }
+    ban: { emoji: moderationEmoji('ban'), label: 'Member Ban', pastTitle: 'Member Banned' },
+    kick: { emoji: moderationEmoji('kick'), label: 'Member Kick', pastTitle: 'Member Kicked' },
+    timeout: { emoji: moderationEmoji('timeout'), label: 'Member Timeout', pastTitle: 'Member Timed Out' }
 };
 
 function formatWickDuration(totalMinutes) {
@@ -151,16 +153,16 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
 
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
+        embed.addFields({ name: `${moderationEmoji('user')} User`, value: `<@${target.id}> (\`${tag}\`) • **ID:** \`${target.id}\``, inline: false });
     }
     if (moderator) {
-        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+        embed.addFields({ name: `${moderationEmoji('shield')} Moderator`, value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`) • **ID:** \`${moderator.id}\``, inline: false });
     }
     if (duration) {
-        embed.addFields({ name: '⏳ Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: `${moderationEmoji('timeout')} Duration`, value: `\`${duration}\``, inline: true });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: `${moderationEmoji('reason')} Reason`, value: `>>> ${reason}`, inline: false });
     }
 
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
@@ -197,10 +199,10 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
         authorName = `${spec.emoji} ${spec.pastTitle}`;
         color = '#2ECC71';
     } else if (verdict === 'cancel') {
-        authorName = `🚫 ${spec.label} Cancelled`;
+        authorName = `${moderationEmoji('denied')} ${spec.label} Cancelled`;
         color = '#ED4245';
     } else if (verdict === 'expired') {
-        authorName = '⌛ Confirmation Expired — no action taken';
+        authorName = `${moderationEmoji('timeout')} Confirmation Expired — no action taken`;
         color = '#747F8D';
     } else {
         throw new Error(`Unknown confirmation verdict: ${verdict}`);
@@ -209,13 +211,13 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
     const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)`, inline: false });
+        embed.addFields({ name: `${moderationEmoji('user')} User`, value: `<@${target.id}> (\`${tag}\`) • **ID:** \`${target.id}\``, inline: false });
     }
     if (moderator) {
-        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+        embed.addFields({ name: `${moderationEmoji('shield')} Moderator`, value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`) • **ID:** \`${moderator.id}\``, inline: false });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: `${moderationEmoji('reason')} Reason`, value: `>>> ${reason}`, inline: false });
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
@@ -416,8 +418,8 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Banned',
-                        emoji: '🔨',
-                        color: '#ED4245',
+                        emoji: moderationEmoji('ban'),
+                        color: '#5865F2',
                         target: targetUser,
                         moderator: user,
                         reason: reason,
