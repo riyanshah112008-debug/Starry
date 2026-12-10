@@ -1,88 +1,98 @@
-# Free clean domain: `starrybot.is-a.dev` (15-minute setup)
+# Free clean domain: `starrybot.us.kg` (15-minute setup)
 
-`starrybot.com` is already registered and listed on a domain aftermarket
-(hundreds of dollars — not obtainable for free). The best free alternative is
-**`https://starrybot.is-a.dev`** — verified available, looks professional, and
-removes every visible Render link. This doc gets it live in one PR.
+Starry's free, professional-looking domain is **`https://starrybot.us.kg`** —
+free forever via **DigitalPlat FreeDomain**, DNS hosted on **Cloudflare** (free
+plan), pointing at the existing Render service. No purchase, no GitHub pull
+request, no review queue.
 
-## Step 1 — Register the subdomain (GitHub PR, ~5 minutes)
+> Why not `starrybot.is-a.dev`? is-a.dev requires a GitHub PR from the owner
+> account, and its Terms of Service reject AI-assisted registration PRs, which
+> made the automated path impossible. DigitalPlat uses a normal dashboard
+> instead. (If `starrybot.us.kg` is taken when you register, `starrybot.dpdns.org`
+> works identically — just use that name everywhere below.)
 
-1. Fork https://github.com/is-a-dev/register to your GitHub account.
-2. In your fork, create a new file: `domains/starrybot.json`.
-3. Paste exactly the contents of
-   [`docs/domain-registration/starrybot.is-a.dev.json`](domain-registration/starrybot.is-a.dev.json)
-   from this repository:
+## What YOU do (your accounts, ~10 minutes)
 
-   ```json
-   {
-     "owner": {
-       "username": "riyanshah112008-debug"
-     },
-     "records": {
-       "CNAME": "starry-il8g.onrender.com"
-     }
-   }
-   ```
+### Step 0 — Sign up on DigitalPlat
 
-4. Open a pull request to `is-a-dev/register` with the title
-   `Register starrybot.is-a.dev`. Approval is usually within 1–2 days
-   (a maintainer or bot reviews it; DNS goes live after merge).
+1. Open <https://dash.domain.digitalplat.org/> and register.
+2. Signing in with your **GitHub account** is recommended (it speeds up
+   verification). Confirm the verification email.
 
-## Step 2 — Accept the domain on Render
+### Step 1 — Create the Cloudflare zone first
 
-1. Render dashboard → your Starry service → **Settings → Custom Domains**.
-2. Add `starrybot.is-a.dev`. Render verifies it via the CNAME above.
+DigitalPlat delegates the domain to nameservers YOU provide, so Cloudflare
+must exist before the request:
 
-## Step 3 — Point the runtime at the clean origin
+1. Sign up / log in at <https://dash.cloudflare.com> (free plan).
+2. **Add a site** → enter `starrybot.us.kg` → Free plan.
+3. Skip the record-scan page for now (we add the CNAME after Render knows the
+   domain). Cloudflare shows **two nameservers**, e.g.
+   `ada.ns.cloudflare.com` and `bob.ns.cloudflare.com`. Copy them.
 
-Render → Environment, add/update:
+### Step 2 — Request the domain on DigitalPlat
 
-- `CUSTOM_DOMAIN = https://starrybot.is-a.dev`
-- `FRONTEND_URL = https://starrybot.is-a.dev`
-- `PUBLIC_URL = https://starrybot.is-a.dev`
-- `DISCORD_REDIRECT_URI = https://starrybot.is-a.dev/auth/callback`
+1. In the DigitalPlat dashboard open the domain request form.
+2. Name: `starrybot` — TLD: `us.kg` (fallback: `dpdns.org`).
+3. Paste the **two Cloudflare nameservers** exactly (hostnames only — never an
+   IP or a CNAME value).
+4. Submit. Requests are usually auto-approved within minutes; watch the
+   dashboard status. Cloudflare flips the zone to **Active** once delegation
+   propagates.
 
-All four are consumed by the trusted-origin policies in both
-runtimes (`src/utils/dashboardOrigins.js`,
-`starry/policies/dashboard_origins.py`). The origin is additionally baked
-into `DEFAULT_DASHBOARD_ORIGINS` in both runtimes, so it is already trusted
-the moment DNS goes live — the env vars switch OAuth/canonical behaviour,
-not trust.
+## What changes in code
 
-## Step 4 — Discord Developer Portal
+- `https://starrybot.us.kg` is already trusted by default in both runtimes
+  (`src/utils/dashboardOrigins.js` + `starry/policies/dashboard_origins.py`),
+  so CORS/cookie origin checks pass the moment DNS goes live. No code change
+  needed for the origin itself.
 
-Application → OAuth2 → Redirects: add
-`https://starrybot.is-a.dev/auth/callback` (keep the Render callback until
-verified, then remove it).
+## What YOU do after the domain is Active
 
-## Step 5 — Pin the canonical origin for legacy visitors
+### Step 3 — Add the custom domain on Render
 
-Do this only AFTER the is-a.dev pull request is merged and DNS resolves
-(before that the redirect target would not exist yet). Add one line to the
-site pages' `<head>` before `firebase-bridge.js`:
+1. Render dashboard → the Starry web service → **Settings → Custom Domains**.
+2. Add `starrybot.us.kg`. Render asks for a CNAME:
+   `starrybot.us.kg` → `starry-il8g.onrender.com`.
+3. In Cloudflare → DNS → add record: type `CNAME`, name `starrybot`, target
+   `starry-il8g.onrender.com`, **DNS-only (grey cloud) first** so Render can
+   issue its TLS certificate. You can switch to Proxied (orange cloud) after
+   the certificate shows Active in Render.
+
+### Step 4 — Render environment variables
+
+Set in Render → Environment (keep the Render origin until the domain resolves):
+
+- `CUSTOM_DOMAIN = https://starrybot.us.kg`
+- `FRONTEND_URL = https://starrybot.us.kg`
+- `PUBLIC_URL = https://starrybot.us.kg`
+- `DISCORD_REDIRECT_URI = https://starrybot.us.kg/auth/callback`
+
+### Step 5 — Discord Developer Portal
+
+Portal → your application → OAuth2 → Redirects: add
+`https://starrybot.us.kg/auth/callback` (keep the Render callback until
+`https://starrybot.us.kg` is verified working end-to-end).
+
+### Step 6 (later, optional) — Pin the canonical origin in the pages
+
+Do this only AFTER the domain resolves and serves the site:
 
 ```html
-<script>window.STARRY_CANONICAL_ORIGIN = "https://starrybot.is-a.dev";</script>
+<script>window.STARRY_CANONICAL_ORIGIN = "https://starrybot.us.kg";</script>
 ```
 
-The retired Firebase hosts then redirect visitors to the clean domain.
+then bump the `?v=` cache versions. Deliberately NOT before DNS resolves —
+pinning early would hard-code an origin that does not exist yet.
 
-## Step 6 — Verify
+## Verify
 
-- Open `https://starrybot.is-a.dev` — sign in with Discord; the address bar
-  must never show `onrender.com`.
-- `curl -s https://starrybot.is-a.dev/api/status` returns JSON.
-- `curl -sI https://manager-bot-96c07.web.app` redirects to the new domain.
+- Open `https://starrybot.us.kg` — sign in with Discord; the address bar
+  should stay on `starrybot.us.kg` after the callback.
+- Check `/health` returns `{"status":"ok",...}`.
 
-## HTTPS on is-a.dev
+## HTTPS on starrybot.us.kg
 
-The `is-a.dev` zone is served through Cloudflare with wildcard TLS, so the
-subdomain gets a valid certificate automatically. Render also issues its own
-certificate for the custom domain once added in step 2.
-
-## If you ever want the real `.com`
-
-Cloudflare Registrar sells names at cost (~$10/yr; `.xyz`/`.site` first-year
-promos are often ~$1–2). Any domain you acquire plugs in through the same
-four environment variables in step 3 — no code changes needed
-(see `CUSTOM_DOMAIN_CLOUDFLARE.md` for the full Cloudflare setup).
+Render issues and auto-renews the TLS certificate for the custom domain once
+the CNAME verifies (DNS-only mode). If you later enable Cloudflare proxying,
+use **Full (strict)** SSL mode so Cloudflare validates Render's certificate.

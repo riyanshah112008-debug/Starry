@@ -1,11 +1,11 @@
 'use strict';
 
-// starrybot.is-a.dev is the free clean domain (registered via the is-a.dev
-// community registry, CNAME -> Render, automatic Cloudflare TLS). It is
-// trusted by default so the origin works the moment DNS goes live; the Render
-// origin stays as fallback. See docs/FREE_DOMAIN_SETUP.md.
+// starrybot.us.kg is the free clean domain (registered via DigitalPlat
+// FreeDomain, DNS hosted on Cloudflare, CNAME -> Render). It is trusted by
+// default so the origin works the moment DNS goes live; the Render origin
+// stays as fallback. See docs/FREE_DOMAIN_SETUP.md.
 const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
-    'https://starrybot.is-a.dev',
+    'https://starrybot.us.kg',
     'https://starry-il8g.onrender.com'
 ]);
 
