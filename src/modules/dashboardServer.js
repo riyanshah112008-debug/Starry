@@ -37,6 +37,7 @@ const { isTurnstileConfigured } = require('../utils/turnstile');
 const { consumeOAuthLoginGrant } = require('../utils/oauthLoginGrant');
 const { issueSpotifyOAuthState, consumeSpotifyOAuthState } = require('../utils/spotifyOAuthState');
 const {
+    effectiveHost,
     getSessionTokenFromRequest,
     hasBrowserSessionCookie,
     isValidBrowserCsrfRequest,
@@ -341,10 +342,12 @@ function setupDashboardRoutes(app, client) {
         const redirectConfigured = Boolean(process.env.DISCORD_REDIRECT_URI || process.env.RENDER_EXTERNAL_URL || getPublicUrl());
         // Detect a stale DISCORD_REDIRECT_URI pointing at a different host (for
         // example after moving to a new Render account) so the mismatch is visible.
+        // Behind the Pages proxy the browser's host arrives in X-Forwarded-Host,
+        // so the comparison uses the same effective host as the CSRF check.
         let redirectUriMismatch = false;
         if (process.env.DISCORD_REDIRECT_URI) {
             try {
-                redirectUriMismatch = new URL(process.env.DISCORD_REDIRECT_URI).host !== req.get('host');
+                redirectUriMismatch = new URL(process.env.DISCORD_REDIRECT_URI).host !== effectiveHost(req);
             } catch (_) {
                 redirectUriMismatch = true;
             }

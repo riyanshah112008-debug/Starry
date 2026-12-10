@@ -1,21 +1,44 @@
 'use strict';
 /**
- * Cloudflare Pages advanced-mode proxy: the pages.dev entry domain -> Render.
+ * Cloudflare Pages advanced-mode Function: the pages.dev entry domain.
  *
- * Cloudflare Pages can only serve static files, but Starry's dashboard is a
- * live application (Discord OAuth, HttpOnly session cookies, dashboard APIs)
- * running on Render. This function mirrors the whole Render app through the
- * pages.dev origin so visitors keep a clean URL while all logic, sessions and
- * secrets stay on Render:
- *   - every request path/query/method/header/body is forwarded unchanged;
+ * Routing is explicit and split so BOTH halves of Starry are served correctly:
+ *   - the static website (public/ landing, dashboard pages, css, js) is served
+ *     straight from Pages assets — the landing page must never be swallowed by
+ *     the backend's login redirect;
+ *   - only live-backend prefixes (/auth, /api, /verify, /vote, /setup,
+ *     /health, /ping) are proxied to the Render application, which owns the
+ *     Discord OAuth, HttpOnly session cookies and dashboard APIs.
+ *
+ * Security invariants (pinned by tests/pagesProxy.test.js):
  *   - the backend target is HARDCODED (never derived from the request), so
  *     this cannot be abused as an open proxy;
  *   - the original browser host/proto are forwarded via X-Forwarded-Host /
- *     X-Forwarded-Proto so the backend's same-origin CSRF check and cookie
- *     flags see the origin the browser actually talks to.
+ *     X-Forwarded-Proto so the backend's same-origin CSRF check, the OAuth
+ *     redirect-host diagnostics and cookie flags see the origin the browser
+ *     actually talks to;
+ *   - hop-by-hop headers are stripped in both directions and proxied
+ *     responses are never cached at the edge.
  */
 
 const BACKEND_ORIGIN = 'https://starry-il8g.onrender.com';
+
+// Only live-application prefixes may reach the backend. Everything else falls
+// through to the Pages asset serving. Keep this list in sync with the backend
+// paths the frontend fetches (see public/firebase-bridge.js backendPath()).
+const PROXY_PREFIXES = [
+    '/auth/',
+    '/api/',
+    '/verify/',
+    '/vote',
+    '/setup',
+    '/health',
+    '/ping'
+];
+
+function shouldProxy(pathname) {
+    return PROXY_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix));
+}
 
 const HOP_BY_HOP_HEADERS = new Set([
     'connection',
@@ -39,8 +62,14 @@ function buildUpstreamHeaders(request) {
     return headers;
 }
 
-export const onRequest = async ({ request }) => {
+export const onRequest = async ({ request, env }) => {
     const incoming = new URL(request.url);
+
+    if (!shouldProxy(incoming.pathname)) {
+        // Static website: served from the Pages asset store, never the backend.
+        return env.ASSETS.fetch(request);
+    }
+
     const target = BACKEND_ORIGIN + incoming.pathname + incoming.search;
 
     const upstream = new Request(target, {
