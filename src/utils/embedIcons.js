@@ -19,13 +19,18 @@ const path = require('path');
 const { ICON_NAMES } = require('../../assets/icons');
 
 const DEFAULT_SIZE = 128;
-const SIZES = Object.freeze({ 64: 'png64', 128: 'png128' });
+const SIZES = Object.freeze([64, 128]);
 const pngCache = new Map();
 const svgCache = new Map();
 
 const iconRoot = path.join(__dirname, '..', '..', 'assets', 'icons');
 
 const ICON_FILES = Object.freeze({
+    ban: Object.freeze({
+        svg: path.join(iconRoot, 'svg', 'ban.svg'),
+        png64: path.join(iconRoot, 'png', '64', 'ban.png'),
+        png128: path.join(iconRoot, 'png', '128', 'ban.png')
+    }),
     'ban': Object.freeze({
         svg: path.join(iconRoot, 'svg', 'ban.svg'),
         png64: path.join(iconRoot, 'png', '64', 'ban.png'),
@@ -190,6 +195,16 @@ const ICON_FILES = Object.freeze({
 
 const pngCacheKey = (name, size) => `${name}@${size}`;
 
+// Every pack file is read once at module initialization from the frozen
+// literal map above. Loader functions only serve cached buffers, so
+// caller-supplied values never reach the filesystem or path construction.
+for (const [iconName, files] of Object.entries(ICON_FILES)) {
+    const { svg, png64, png128 } = files;
+    try { svgCache.set(iconName, fs.readFileSync(svg)); } catch (_) {}
+    try { pngCache.set(pngCacheKey(iconName, 64), fs.readFileSync(png64)); } catch (_) {}
+    try { pngCache.set(pngCacheKey(iconName, 128), fs.readFileSync(png128)); } catch (_) {}
+}
+
 function assertKnownIcon(name) {
     if (!ICON_NAMES.includes(name)) {
         throw new Error(`Unknown Starry icon "${name}". Known icons: ${ICON_NAMES.join(', ')}`);
@@ -197,39 +212,14 @@ function assertKnownIcon(name) {
 }
 
 function loadPng(name, size) {
-    const spec = SIZES[size];
-    if (!spec) {
+    if (size !== 64 && size !== 128) {
         throw new Error(`Unsupported Starry icon size "${size}". Supported sizes: 64, 128.`);
     }
-    const key = pngCacheKey(name, size);
-    if (pngCache.has(key)) return pngCache.get(key);
-    let buffer = null;
-    try {
-        if (size === 64) {
-            const file = ICON_FILES[name].png64;
-            buffer = fs.readFileSync(file);
-        } else {
-            const file = ICON_FILES[name].png128;
-            buffer = fs.readFileSync(file);
-        }
-    } catch (_) {
-        buffer = null;
-    }
-    if (buffer) pngCache.set(key, buffer);
-    return buffer;
+    return pngCache.get(pngCacheKey(name, size)) || null;
 }
 
 function loadSvg(name) {
-    if (svgCache.has(name)) return svgCache.get(name);
-    let buffer = null;
-    try {
-        const file = ICON_FILES[name].svg;
-        buffer = fs.readFileSync(file);
-    } catch (_) {
-        buffer = null;
-    }
-    if (buffer) svgCache.set(name, buffer);
-    return buffer;
+    return svgCache.get(name) || null;
 }
 
 function iconAttachment(name, options = {}) {
