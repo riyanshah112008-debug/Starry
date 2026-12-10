@@ -47,6 +47,7 @@ const moderator = { id: '111', tag: 'mod#1' };
 const confirmEmbed = buildConfirmEmbed({ action: 'ban', target, moderator, reason: 'rule breaking', caseId: 7 });
 const confirmData = confirmEmbed.data;
 assert.equal(confirmData.author.name, '🔨 Member Ban Confirmation');
+assert.equal(confirmData.color, undefined, 'pending confirmation must not show an embed accent strip');
 assert.ok(confirmData.fields.some(f => f.name === '👤 User'));
 assert.ok(confirmData.fields.some(f => f.name === '🛡️ Moderator'));
 assert.ok(confirmData.fields.some(f => f.value.includes('rule breaking')));
