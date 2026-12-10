@@ -205,7 +205,7 @@ function loadPng(name, size) {
     if (pngCache.has(key)) return pngCache.get(key);
     let buffer = null;
     try {
-        const file = ICON_FILES[name][spec];
+        const file = spec === 'png64' ? ICON_FILES[name].png64 : ICON_FILES[name].png128;
         buffer = fs.readFileSync(file);
     } catch (_) {
         buffer = null;
