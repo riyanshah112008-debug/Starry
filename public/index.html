@@ -12,12 +12,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/landing.css?v=20261210-theme1">
+<link rel="stylesheet" href="/landing.css?v=20261211-a11y1">
 <link rel="stylesheet" href="/starry-design.css?v=20261210-theme1">
 <script src="/firebase-bridge.js?v=20261210-origin1"></script>
 <script src="/landing.js?v=20261210-theme1" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
   <div class="nav-shell">
     <a class="brand" href="/" aria-label="Starry home">
@@ -48,7 +49,7 @@
   </div>
 </header>
 
-<main>
+<main id="main-content" tabindex="-1">
   <section class="hero section-wrap">
     <div class="hero-copy">
       <div class="eyebrow"><span class="status-dot" aria-hidden="true"></span> DISCORD OPERATIONS WORKSPACE <span aria-hidden="true">·</span> <span id="starry-live-status">Checking status…</span></div>
@@ -176,10 +177,10 @@
         <p>Starry keeps the sign-in and server-management flow explicit, with clear messages when something needs attention.</p>
       </div>
       <div class="faq-grid">
-        <div class="faq-item"><button class="faq-question" type="button" aria-expanded="false">How do I open the control center?</button><div class="faq-answer" hidden>Choose Sign in or Open control center, authorize Starry with Discord and select a server where Starry is installed and you have the required permissions.</div></div>
-        <div class="faq-item"><button class="faq-question" type="button" aria-expanded="false">Do I need to sign in for every module?</button><div class="faq-answer" hidden>No. The dashboard shares one Discord session across its feature pages. When the session expires, it asks you to sign in again.</div></div>
-        <div class="faq-item"><button class="faq-question" type="button" aria-expanded="false">Are all web controls available?</button><div class="faq-answer" hidden>Only controls backed by a verified Starry API should make changes. Pages without a connected dashboard API are labelled rather than displaying non-functional switches.</div></div>
-        <div class="faq-item"><button class="faq-question" type="button" aria-expanded="false">Where can I get help?</button><div class="faq-answer" hidden>Open the Support workspace or Documentation page. Never share Discord bot tokens, OAuth secrets or payment credentials in a support message.</div></div>
+        <div class="faq-item"><button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-1">How do I open the control center?</button><div class="faq-answer" id="faq-answer-1" hidden>Choose Sign in or Open control center, authorize Starry with Discord and select a server where Starry is installed and you have the required permissions.</div></div>
+        <div class="faq-item"><button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-2">Do I need to sign in for every module?</button><div class="faq-answer" id="faq-answer-2" hidden>No. The dashboard shares one Discord session across its feature pages. When the session expires, it asks you to sign in again.</div></div>
+        <div class="faq-item"><button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-3">Are all web controls available?</button><div class="faq-answer" id="faq-answer-3" hidden>Only controls backed by a verified Starry API should make changes. Pages without a connected dashboard API are labelled rather than displaying non-functional switches.</div></div>
+        <div class="faq-item"><button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-4">Where can I get help?</button><div class="faq-answer" id="faq-answer-4" hidden>Open the Support workspace or Documentation page. Never share Discord bot tokens, OAuth secrets or payment credentials in a support message.</div></div>
       </div>
     </div>
   </section>

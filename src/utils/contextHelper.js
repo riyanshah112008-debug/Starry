@@ -202,10 +202,17 @@ class CommandContext {
             }
 
             if (!this.replyMessage) {
-                this.replyMessage = await this.source.reply(payload).catch(async () => {
-                    if (this.channel) return await this.channel.send(payload).catch(() => null);
-                    return null;
-                });
+                // Embed responses post as standalone messages; they never quote the command message.
+                const hasEmbeds = Array.isArray(payload?.embeds) ? payload.embeds.length > 0 : Boolean(payload?.embeds);
+                if (hasEmbeds && this.channel && typeof this.channel.send === 'function') {
+                    this.replyMessage = await this.channel.send(payload).catch(() => null);
+                }
+                if (!this.replyMessage) {
+                    this.replyMessage = await this.source.reply(payload).catch(async () => {
+                        if (this.channel) return await this.channel.send(payload).catch(() => null);
+                        return null;
+                    });
+                }
             }
         }
         this.replied = true;

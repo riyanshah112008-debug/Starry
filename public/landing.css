@@ -36,3 +36,8 @@ body{background:var(--hero-gradient) no-repeat}
 .menu-toggle{background:var(--surface-2);border-color:var(--line)}
 .menu-toggle span{background:var(--text)}
 .primary-nav{background:var(--surface)}
+
+/* Keyboard skip link: hidden until focused, then visible above all content */
+.skip-link{position:fixed;left:14px;top:-56px;z-index:200;padding:12px 18px;border-radius:999px;background:var(--accent-gradient);color:#fff;font-weight:700;text-decoration:none;box-shadow:var(--glow);transition:top .15s}
+.skip-link:focus{top:14px}
+#main-content:focus{outline:none}
