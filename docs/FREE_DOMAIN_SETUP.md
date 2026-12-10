@@ -35,12 +35,15 @@ ships a tiny Pages proxy:
    `https://starrybot.pages.dev/auth/callback`
 3. **Render** → Environment (add/update):
    - `CUSTOM_DOMAIN = https://starrybot.pages.dev`
-   - `FRONTEND_URL = https://starrybot.pages.dev`
-   - `PUBLIC_URL = https://starrybot.pages.dev`
    - `DISCORD_REDIRECT_URI = https://starrybot.pages.dev/auth/callback`
+   (`FRONTEND_URL` / `PUBLIC_URL` are not required — the code derives the
+   public base from `CUSTOM_DOMAIN` and `RENDER_EXTERNAL_URL`.)
 4. **Cloudflare Turnstile** → your widget → Hostnames: add
    `starrybot.pages.dev` (login verification validates the hostname; without
-   this step sign-in is rejected).
+   this step sign-in is rejected). Keep `starry-il8g.onrender.com` in the list
+   too if the Render origin is ever used directly. For an **invisible** check,
+   set the widget mode to **Invisible** — the sign-in page already waits for
+   the token before enabling the continue button, so no code change is needed.
 
 ## Verify
 

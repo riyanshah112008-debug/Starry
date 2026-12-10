@@ -12,7 +12,7 @@ const { issueOAuthLoginGrant } = require('../utils/oauthLoginGrant');
 
 const DISCORD_CLIENT_ID_FALLBACK = '1513589513648345368';
 
-function challengeHeaders(res) {
+function challengeHeaders(res, scriptNonce) {
     res.set({
         'Cache-Control': 'no-store, private',
         'Pragma': 'no-cache',
@@ -24,7 +24,9 @@ function challengeHeaders(res) {
             "base-uri 'none'",
             "form-action 'self' https://discord.com",
             "style-src 'unsafe-inline'",
-            "script-src https://challenges.cloudflare.com",
+            // The nonce is the only inline-script allowance; it gates the sign-in
+            // button on the invisible Turnstile token without weakening the CSP.
+            `script-src 'nonce-${scriptNonce}' https://challenges.cloudflare.com`,
             "frame-src https://challenges.cloudflare.com",
             "connect-src https://challenges.cloudflare.com"
         ].join('; ')
@@ -32,7 +34,9 @@ function challengeHeaders(res) {
 }
 
 function renderChallenge(res, status = 200, message = '') {
-    challengeHeaders(res);
+    // Random per-response nonce: only this response's inline script may run.
+    const scriptNonce = crypto.randomBytes(16).toString('base64');
+    challengeHeaders(res, scriptNonce);
     const configured = isTurnstileConfigured();
     if (!configured) {
         return res.status(status === 200 ? 503 : status).type('html').send(
@@ -52,8 +56,18 @@ function renderChallenge(res, status = 200, message = '') {
         '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101522;color:#f4f6fb;font:16px system-ui,sans-serif;padding:24px;box-sizing:border-box}.card{width:min(100%,440px);padding:32px;border:1px solid #343d50;border-radius:18px;background:#1a2232;box-shadow:0 24px 80px #0006}h1{margin:0 0 10px;font-size:26px}p{color:#b9c3d3;line-height:1.55}.cf-turnstile{margin:22px 0}.button{width:100%;border:0;border-radius:10px;padding:13px 18px;background:#7b72f5;color:white;font-weight:700;font-size:15px;cursor:pointer}.button:disabled{opacity:.6;cursor:wait}.brand{font-weight:800;letter-spacing:.08em;color:#a8a3ff;margin-bottom:22px;font-size:13px}</style>' +
         '</head><body><main class="card"><div class="brand">STARRY</div><h1>Verify to continue</h1><p>Complete the security check before continuing to Discord sign-in.</p>' +
         safeMessage +
-        '<form method="post" action="/auth/login"><div class="cf-turnstile" data-sitekey="' + siteKey + '" data-action="login" data-theme="dark"></div>' +
-        '<button class="button" type="submit">Continue with Discord</button></form><p><a href="/privacy.html" rel="noopener">Privacy notice</a></p></main></body></html>'
+        '<form method="post" action="/auth/login"><div class="cf-turnstile" data-sitekey="' + siteKey + '" data-action="login" data-theme="dark" data-callback="starryTurnstileReady" data-expired-callback="starryTurnstileExpired"></div>' +
+        '<button class="button" type="submit">Continue with Discord</button></form><p><a href="/privacy.html" rel="noopener">Privacy notice</a></p></main>' +
+        '<script nonce="' + scriptNonce + '">' +
+        '(function(){var b=document.querySelector(".button");if(!b)return;' +
+        'b.disabled=true;' +
+        'window.starryTurnstileReady=function(){b.disabled=false;};' +
+        'window.starryTurnstileExpired=function(){b.disabled=true;};' +
+        // Fallback: if the widget never signals (blocked network), let the user
+        // try anyway instead of a permanently dead button; the server still
+        // rejects a missing token with a clear message.
+        'setTimeout(function(){b.disabled=false;},10000);})();' +
+        '</script></body></html>'
     );
 }
 
