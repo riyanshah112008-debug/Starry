@@ -68,8 +68,8 @@ function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild })
 function buildConfirmComponents(caseId, action) {
     getConfirmAction(action);
     return new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId(`pwick_${action}_yes_${caseId}`).setLabel('Yes').setStyle(ButtonStyle.Danger),
-        new ButtonBuilder().setCustomId(`pwick_${action}_no_${caseId}`).setLabel('No').setStyle(ButtonStyle.Success)
+        new ButtonBuilder().setCustomId(`pwick_${action}_yes_${caseId}`).setLabel('Yes').setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId(`pwick_${action}_no_${caseId}`).setLabel('No').setStyle(ButtonStyle.Danger)
     );
 }
 
