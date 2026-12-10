@@ -42,9 +42,12 @@ Render → Environment, add/update:
 - `PUBLIC_URL = https://starrybot.is-a.dev`
 - `DISCORD_REDIRECT_URI = https://starrybot.is-a.dev/auth/callback`
 
-All four are already consumed by the trusted-origin policies in both
+All four are consumed by the trusted-origin policies in both
 runtimes (`src/utils/dashboardOrigins.js`,
-`starry/policies/dashboard_origins.py`).
+`starry/policies/dashboard_origins.py`). The origin is additionally baked
+into `DEFAULT_DASHBOARD_ORIGINS` in both runtimes, so it is already trusted
+the moment DNS goes live — the env vars switch OAuth/canonical behaviour,
+not trust.
 
 ## Step 4 — Discord Developer Portal
 
@@ -54,7 +57,9 @@ verified, then remove it).
 
 ## Step 5 — Pin the canonical origin for legacy visitors
 
-Add one line to the site pages' `<head>` before `firebase-bridge.js`:
+Do this only AFTER the is-a.dev pull request is merged and DNS resolves
+(before that the redirect target would not exist yet). Add one line to the
+site pages' `<head>` before `firebase-bridge.js`:
 
 ```html
 <script>window.STARRY_CANONICAL_ORIGIN = "https://starrybot.is-a.dev";</script>
