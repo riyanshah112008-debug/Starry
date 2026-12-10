@@ -53,7 +53,7 @@ def test_confirmation_embed_matches_wick_layout() -> None:
     assert "<@987654321098765432>" in mod_field["value"]
     assert "**ID:** `987654321098765432`" in mod_field["value"]
     assert "\n" not in mod_field["value"]
-    reason_field = field_by_name(payload, "\U0001F4DD Reason")
+    reason_field = field_by_name(payload, f"{moderation_emoji('reason')} Reason")
     assert reason_field["value"] == ">>> NSFW user"
     assert payload["footer"]["text"] == "Starry Moderation Engine \u2022 Case #54321"
     assert payload["timestamp"]
@@ -61,7 +61,7 @@ def test_confirmation_embed_matches_wick_layout() -> None:
 
 def test_confirmation_embed_includes_duration_only_when_given() -> None:
     without = build_confirmation_embed(action="ban", target=TARGET, case_id=1)
-    assert not [f for f in without["fields"] if f["name"] == "\u23F3 Duration"]
+    assert not [f for f in without["fields"] if f["name"] == f"{moderation_emoji('timeout')} Duration"]
     with_duration = build_confirmation_embed(
         action="timeout", target=TARGET, duration="2 hours", case_id=2
     )
