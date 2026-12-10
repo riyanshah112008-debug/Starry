@@ -1,6 +1,6 @@
-# Free clean domain: `starrybot.us.kg` (15-minute setup)
+# Free clean domain: `starrybot.dpdns.org` (15-minute setup)
 
-Starry's free, professional-looking domain is **`https://starrybot.us.kg`** —
+Starry's free, professional-looking domain is **`https://starrybot.dpdns.org`** —
 free forever via **DigitalPlat FreeDomain**, DNS hosted on **Cloudflare** (free
 plan), pointing at the existing Render service. No purchase, no GitHub pull
 request, no review queue.
@@ -8,8 +8,9 @@ request, no review queue.
 > Why not `starrybot.is-a.dev`? is-a.dev requires a GitHub PR from the owner
 > account, and its Terms of Service reject AI-assisted registration PRs, which
 > made the automated path impossible. DigitalPlat uses a normal dashboard
-> instead. (If `starrybot.us.kg` is taken when you register, `starrybot.dpdns.org`
-> works identically — just use that name everywhere below.)
+> instead. (If `starrybot.dpdns.org` were ever taken, another DigitalPlat
+> ending like `starrybot.qzz.io` works identically — just use that name
+> everywhere below.)
 
 ## What YOU do (your accounts, ~10 minutes)
 
@@ -25,7 +26,7 @@ DigitalPlat delegates the domain to nameservers YOU provide, so Cloudflare
 must exist before the request:
 
 1. Sign up / log in at <https://dash.cloudflare.com> (free plan).
-2. **Add a site** → enter `starrybot.us.kg` → Free plan.
+2. **Add a site** → enter `starrybot.dpdns.org` → Free plan.
 3. Skip the record-scan page for now (we add the CNAME after Render knows the
    domain). Cloudflare shows **two nameservers**, e.g.
    `ada.ns.cloudflare.com` and `bob.ns.cloudflare.com`. Copy them.
@@ -33,7 +34,7 @@ must exist before the request:
 ### Step 2 — Request the domain on DigitalPlat
 
 1. In the DigitalPlat dashboard open the domain request form.
-2. Name: `starrybot` — TLD: `us.kg` (fallback: `dpdns.org`).
+2. Name: `starrybot` — TLD: `dpdns.org`.
 3. Paste the **two Cloudflare nameservers** exactly (hostnames only — never an
    IP or a CNAME value).
 4. Submit. Requests are usually auto-approved within minutes; watch the
@@ -42,7 +43,7 @@ must exist before the request:
 
 ## What changes in code
 
-- `https://starrybot.us.kg` is already trusted by default in both runtimes
+- `https://starrybot.dpdns.org` is already trusted by default in both runtimes
   (`src/utils/dashboardOrigins.js` + `starry/policies/dashboard_origins.py`),
   so CORS/cookie origin checks pass the moment DNS goes live. No code change
   needed for the origin itself.
@@ -52,8 +53,8 @@ must exist before the request:
 ### Step 3 — Add the custom domain on Render
 
 1. Render dashboard → the Starry web service → **Settings → Custom Domains**.
-2. Add `starrybot.us.kg`. Render asks for a CNAME:
-   `starrybot.us.kg` → `starry-il8g.onrender.com`.
+2. Add `starrybot.dpdns.org`. Render asks for a CNAME:
+   `starrybot.dpdns.org` → `starry-il8g.onrender.com`.
 3. In Cloudflare → DNS → add record: type `CNAME`, name `starrybot`, target
    `starry-il8g.onrender.com`, **DNS-only (grey cloud) first** so Render can
    issue its TLS certificate. You can switch to Proxied (orange cloud) after
@@ -63,23 +64,23 @@ must exist before the request:
 
 Set in Render → Environment (keep the Render origin until the domain resolves):
 
-- `CUSTOM_DOMAIN = https://starrybot.us.kg`
-- `FRONTEND_URL = https://starrybot.us.kg`
-- `PUBLIC_URL = https://starrybot.us.kg`
-- `DISCORD_REDIRECT_URI = https://starrybot.us.kg/auth/callback`
+- `CUSTOM_DOMAIN = https://starrybot.dpdns.org`
+- `FRONTEND_URL = https://starrybot.dpdns.org`
+- `PUBLIC_URL = https://starrybot.dpdns.org`
+- `DISCORD_REDIRECT_URI = https://starrybot.dpdns.org/auth/callback`
 
 ### Step 5 — Discord Developer Portal
 
 Portal → your application → OAuth2 → Redirects: add
-`https://starrybot.us.kg/auth/callback` (keep the Render callback until
-`https://starrybot.us.kg` is verified working end-to-end).
+`https://starrybot.dpdns.org/auth/callback` (keep the Render callback until
+`https://starrybot.dpdns.org` is verified working end-to-end).
 
 ### Step 6 (later, optional) — Pin the canonical origin in the pages
 
 Do this only AFTER the domain resolves and serves the site:
 
 ```html
-<script>window.STARRY_CANONICAL_ORIGIN = "https://starrybot.us.kg";</script>
+<script>window.STARRY_CANONICAL_ORIGIN = "https://starrybot.dpdns.org";</script>
 ```
 
 then bump the `?v=` cache versions. Deliberately NOT before DNS resolves —
@@ -87,11 +88,11 @@ pinning early would hard-code an origin that does not exist yet.
 
 ## Verify
 
-- Open `https://starrybot.us.kg` — sign in with Discord; the address bar
-  should stay on `starrybot.us.kg` after the callback.
+- Open `https://starrybot.dpdns.org` — sign in with Discord; the address bar
+  should stay on `starrybot.dpdns.org` after the callback.
 - Check `/health` returns `{"status":"ok",...}`.
 
-## HTTPS on starrybot.us.kg
+## HTTPS on starrybot.dpdns.org
 
 Render issues and auto-renews the TLS certificate for the custom domain once
 the CNAME verifies (DNS-only mode). If you later enable Cloudflare proxying,

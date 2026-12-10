@@ -4,10 +4,10 @@ Today the browser can show `starry-il8g.onrender.com` in two places: the
 legacy Firebase-host redirect target and the Discord OAuth sign-in redirect.
 This runbook removes both. Once done, visitors only ever see your domain.
 
-**Chosen free domain: `starrybot.us.kg`** (registered free through DigitalPlat
+**Chosen free domain: `starrybot.dpdns.org`** (registered free through DigitalPlat
 FreeDomain with Cloudflare DNS — see `FREE_DOMAIN_SETUP.md`). Cloudflare hosts
 the DNS with automatic TLS options, so this runbook applies to it with one
-difference: skip step 1 (no purchase) and use `starrybot.us.kg` as the
+difference: skip step 1 (no purchase) and use `starrybot.dpdns.org` as the
 record name. The origin is already trusted by default in both runtimes.
 
 ## How it works after this change

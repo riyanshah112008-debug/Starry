@@ -1,11 +1,11 @@
 'use strict';
 
-// starrybot.us.kg is the free clean domain (registered via DigitalPlat
+// starrybot.dpdns.org is the free clean domain (registered via DigitalPlat
 // FreeDomain, DNS hosted on Cloudflare, CNAME -> Render). It is trusted by
 // default so the origin works the moment DNS goes live; the Render origin
 // stays as fallback. See docs/FREE_DOMAIN_SETUP.md.
 const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
-    'https://starrybot.us.kg',
+    'https://starrybot.dpdns.org',
     'https://starry-il8g.onrender.com'
 ]);
 

@@ -7,14 +7,14 @@ from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 
-# starrybot.us.kg is the free clean domain (DigitalPlat FreeDomain, DNS
+# starrybot.dpdns.org is the free clean domain (DigitalPlat FreeDomain, DNS
 # hosted on Cloudflare, CNAME -> Render). Trusted by default so the origin
 # works the moment DNS goes live. See docs/FREE_DOMAIN_SETUP.md.
 DEFAULT_DASHBOARD_ORIGINS = frozenset(
     {
         "https://manager-bot-96c07.web.app",
         "https://manager-bot-96c07.firebaseapp.com",
-        "https://starrybot.us.kg",
+        "https://starrybot.dpdns.org",
         "https://starry-il8g.onrender.com",
     }
 )
