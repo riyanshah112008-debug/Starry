@@ -73,6 +73,28 @@ test('browser CSRF check requires a matching double-submit token and same origin
     assert.equal(isValidBrowserCsrfRequest(req), false);
 });
 
+test('same-origin check honors X-Forwarded-Host behind the Pages proxy', () => {
+    const csrf = 'e'.repeat(64);
+    // Browser talks to starrybot.pages.dev; the Pages proxy forwards the
+    // request to Render, where the raw Host header is the Render origin but
+    // X-Forwarded-Host carries the host the visitor actually uses.
+    const req = { secure: true, headers: {
+        host: 'starry-il8g.onrender.com',
+        'x-forwarded-host': 'starrybot.pages.dev',
+        origin: 'https://starrybot.pages.dev',
+        'sec-fetch-site': 'same-origin',
+        cookie: '__Host-starry_session=' + sessionToken + '; __Host-starry_csrf=' + csrf,
+        'x-csrf-token': csrf
+    } };
+    assert.equal(isValidBrowserCsrfRequest(req), true);
+    // A forwarded host that does not match the browser origin must fail.
+    req.headers['x-forwarded-host'] = 'evil.example';
+    assert.equal(isValidBrowserCsrfRequest(req), false);
+    // Only the first forwarded hop counts.
+    req.headers['x-forwarded-host'] = 'starrybot.pages.dev, evil.example';
+    assert.equal(isValidBrowserCsrfRequest(req), true);
+});
+
 test('clearing a browser session expires both authentication and CSRF cookies', () => {
     const req = { secure: true, headers: { host: 'starry.example' } };
     const res = responseRecorder();

@@ -109,7 +109,15 @@ function isSameOriginRequest(req) {
     // Origin for these unsafe requests; absence is treated as suspicious.
     if (!origin) return false;
     const protocol = usesSecureCookies(req) ? 'https' : 'http';
-    const host = typeof req?.headers?.host === 'string' ? req.headers.host : '';
+    // Behind the Cloudflare Pages entry domain (starrybot.pages.dev) the proxy
+    // forwards the host the browser actually talks to in X-Forwarded-Host;
+    // the raw Host header is the Render target. Browsers cannot set this
+    // header on cross-site requests in any way that helps an attacker: the
+    // Sec-Fetch-Site check above (a forbidden, browser-controlled header)
+    // already rejects cross-site mutations, and the double-submit CSRF token
+    // remains unreadable to other origins.
+    const forwardedHost = String(req?.headers?.['x-forwarded-host'] || '').split(',')[0].trim();
+    const host = forwardedHost || (typeof req?.headers?.host === 'string' ? req.headers.host : '');
     if (!host) return false;
     try { return new URL(origin).origin === new URL(protocol + '://' + host).origin; } catch (_) { return false; }
 }

@@ -4,11 +4,11 @@ Today the browser can show `starry-il8g.onrender.com` in two places: the
 legacy Firebase-host redirect target and the Discord OAuth sign-in redirect.
 This runbook removes both. Once done, visitors only ever see your domain.
 
-**Chosen free domain: `starrybot.is-a.dev`** (verified available; registered
-through the is-a.dev community registry — see `FREE_DOMAIN_SETUP.md`). It is
-Cloudflare-backed with automatic TLS, so this runbook applies to it with one
-difference: skip step 1 (no purchase) and use `starrybot.is-a.dev` as the
-record name. The origin is already trusted by default in both runtimes.
+**Clean entry domain: `starrybot.pages.dev`** (free Cloudflare Pages subdomain
+that mirrors the Render app through the `functions/[[path]].js` proxy — see
+`FREE_DOMAIN_SETUP.md`). The origin is already trusted by default in both
+runtimes. A custom domain can later replace it by pointing DNS straight at
+Render and switching the env vars in `FREE_DOMAIN_SETUP.md`.
 
 ## How it works after this change
 
