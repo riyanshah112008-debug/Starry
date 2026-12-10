@@ -132,9 +132,19 @@ function formatWickDuration(totalMinutes) {
     return `${totalMinutes} minute(s)`;
 }
 
+// Static lookup: no dynamic member access (object-injection sinks) and the
+// allowlist is enforced by the switch itself.
+function getWickAction(action) {
+    switch (action) {
+        case 'ban': return WICK_ACTIONS.ban;
+        case 'kick': return WICK_ACTIONS.kick;
+        case 'timeout': return WICK_ACTIONS.timeout;
+        default: throw new Error(`Unknown moderation action: ${action}`);
+    }
+}
+
 function buildWickConfirmEmbed({ action, target, moderator, reason, duration, caseId, guild }) {
-    const spec = WICK_ACTIONS[action];
-    if (!spec) throw new Error(`Unknown moderation action: ${action}`);
+    const spec = getWickAction(action);
 
     const embed = new EmbedBuilder()
         .setColor(spec.color)
@@ -160,7 +170,7 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
 }
 
 function buildWickConfirmComponents(caseId, action) {
-    if (!WICK_ACTIONS[action]) throw new Error(`Unknown moderation action: ${action}`);
+    getWickAction(action);
     return new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(`wick_${action}_save_${caseId}`).setLabel('Save').setStyle(ButtonStyle.Success),
         new ButtonBuilder().setCustomId(`wick_${action}_cancel_${caseId}`).setLabel('Cancel').setStyle(ButtonStyle.Danger)
@@ -180,8 +190,7 @@ function wickInteractionAllowed(parsed, userId, moderatorId) {
 }
 
 function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, caseId, guild }) {
-    const spec = WICK_ACTIONS[action];
-    if (!spec) throw new Error(`Unknown moderation action: ${action}`);
+    const spec = getWickAction(action);
 
     let authorName;
     let color;
@@ -214,20 +223,33 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
     return embed;
 }
 
+async function resolveWickCollect(button, { caseId, action, moderatorId }) {
+    const parsed = parseWickCustomId(button.customId);
+    if (!parsed || parsed.caseId !== caseId || parsed.action !== action || !wickInteractionAllowed(parsed, button.user.id, moderatorId)) {
+        await button.reply({ content: '❌ Only the commanding moderator can use these buttons.', ephemeral: true }).catch(() => {});
+        return null;
+    }
+    await button.deferUpdate().catch(() => {});
+    return parsed.verdict;
+}
+
 async function collectWickVerdict(interaction, { caseId, action, moderatorId }) {
     try {
         const message = await interaction.fetchReply();
         const collector = message.createMessageComponentCollector({ time: WICK_CONFIRM_TIMEOUT_MS });
         return await new Promise((resolve) => {
-            collector.on('collect', async (button) => {
-                const parsed = parseWickCustomId(button.customId);
-                if (!parsed || parsed.caseId !== caseId || parsed.action !== action || !wickInteractionAllowed(parsed, button.user.id, moderatorId)) {
-                    await button.reply({ content: '❌ Only the commanding moderator can use these buttons.', ephemeral: true }).catch(() => {});
-                    return;
-                }
-                collector.stop(parsed.verdict);
-                await button.deferUpdate().catch(() => {});
-                resolve(parsed.verdict);
+            // Synchronous collector callback: the async work lives in
+            // resolveWickCollect and every rejection is explicitly handled.
+            collector.on('collect', (button) => {
+                resolveWickCollect(button, { caseId, action, moderatorId })
+                    .then((verdict) => {
+                        if (!verdict) return;
+                        collector.stop(verdict);
+                        resolve(verdict);
+                    })
+                    .catch((error) => {
+                        console.error('[WickConfirm] collect handling failed:', error?.message || error);
+                    });
             });
             collector.on('end', (_collected, endReason) => {
                 if (endReason !== 'save' && endReason !== 'cancel') resolve('expired');
