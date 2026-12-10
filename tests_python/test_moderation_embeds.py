@@ -121,6 +121,12 @@ def test_outcome_embed_save_uses_past_title_green() -> None:
     )
     assert payload["author"]["name"] == f"{moderation_emoji('ban')} Member Banned"
     assert payload["color"] == "#2ECC71"
+    user_field = field_by_name(payload, f"{moderation_emoji('user')} User")
+    moderator_field = field_by_name(payload, f"{moderation_emoji('shield')} Moderator")
+    assert "**ID:** `123456789012345678`" in user_field["value"]
+    assert "**ID:** `987654321098765432`" in moderator_field["value"]
+    assert "\\n" not in user_field["value"]
+    assert "\\n" not in moderator_field["value"]
     assert payload["footer"]["text"] == "Starry Moderation Engine \u2022 Case #54321"
 
 
