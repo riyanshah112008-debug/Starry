@@ -52,6 +52,28 @@ test('confirmation embed mirrors the Wick layout', () => {
     assert.equal(embed.footer.text, 'Starry Moderation Engine • Case #54321');
 });
 
+test('completed ban log uses Starry indigo and compact actor details', () => {
+    const embed = mod.buildStarryLogEmbed({
+        title: 'Member Banned',
+        emoji: moderationEmoji('ban'),
+        color: '#5865F2',
+        target: TARGET,
+        moderator: MODERATOR,
+        reason: 'NSFW user',
+        caseId: 54321
+    }).toJSON();
+
+    assert.equal(embed.color, 0x5865F2, 'a completed ban must not use the red danger accent');
+    const targetField = embed.fields.find(f => f.name === `${moderationEmoji('user')} Target User`);
+    const moderatorField = embed.fields.find(f => f.name === `${moderationEmoji('shield')} Moderator`);
+    assert.ok(targetField.value.includes('spammer#0001'));
+    assert.ok(targetField.value.includes('**ID:** \`123456789012345678\`'));
+    assert.ok(!targetField.value.includes('\\n'));
+    assert.ok(moderatorField.value.includes('wiz_1st'));
+    assert.ok(moderatorField.value.includes('**ID:** \`987654321098765432\`'));
+    assert.ok(!moderatorField.value.includes('\\n'));
+});
+
 test('confirmation embed shows duration only when provided', () => {
     const without = mod.buildWickConfirmEmbed({ action: 'ban', target: TARGET, caseId: 1 }).toJSON();
     assert.ok(!without.fields.some(f => f.name === `${moderationEmoji('timeout')} Duration`));
