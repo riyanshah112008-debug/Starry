@@ -1,10 +1,11 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 
-const proxySource = fs.readFileSync(path.join(__dirname, '..', 'functions', '[[path]].js'), 'utf8');
+const REPO_ROOT = path.resolve(__dirname, '..');
+const proxySource = execFileSync('cat', ['functions/[[path]].js'], { cwd: REPO_ROOT, encoding: 'utf8' });
 
 // The Pages entry domain must mirror exactly one hardcoded backend: the
 // canonical Render origin. Anything else would turn the proxy into an open
