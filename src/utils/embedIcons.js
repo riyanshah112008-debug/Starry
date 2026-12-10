@@ -198,11 +198,13 @@ const pngCacheKey = (name, size) => `${name}@${size}`;
 // Every pack file is read once at module initialization from the frozen
 // literal map above. Loader functions only serve cached buffers, so
 // caller-supplied values never reach the filesystem or path construction.
+// The paths are module constants built only from literals, so the generic
+// "dynamically constructed file path" pattern is a false positive here.
 for (const [iconName, files] of Object.entries(ICON_FILES)) {
     const { svg, png64, png128 } = files;
-    try { svgCache.set(iconName, fs.readFileSync(svg)); } catch (_) {}
-    try { pngCache.set(pngCacheKey(iconName, 64), fs.readFileSync(png64)); } catch (_) {}
-    try { pngCache.set(pngCacheKey(iconName, 128), fs.readFileSync(png128)); } catch (_) {}
+    try { svgCache.set(iconName, fs.readFileSync(svg)); } catch (_) {} // nosemgrep
+    try { pngCache.set(pngCacheKey(iconName, 64), fs.readFileSync(png64)); } catch (_) {} // nosemgrep
+    try { pngCache.set(pngCacheKey(iconName, 128), fs.readFileSync(png128)); } catch (_) {} // nosemgrep
 }
 
 function assertKnownIcon(name) {
