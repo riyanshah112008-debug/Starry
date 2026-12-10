@@ -22,7 +22,7 @@ function moderationEmoji(kind, env = process.env) {
 
     const rawId = env[definition.env];
     const emojiId = typeof rawId === 'string' ? rawId.trim() : '';
-    if (/^\\d{17,20}$/.test(emojiId)) {
+    if (/^\d{17,20}$/.test(emojiId)) {
         return `<:${definition.name}:${emojiId}>`;
     }
     return definition.fallback;
