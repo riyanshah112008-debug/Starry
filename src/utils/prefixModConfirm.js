@@ -8,13 +8,31 @@
 
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
+const { hasIcon, iconAttachment } = require('./embedIcons');
+
 const CONFIRM_TIMEOUT_MS = 60000;
 
 const CONFIRM_ACTIONS = {
-    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned' },
-    unban: { emoji: '🟢', label: 'Member Unban', pastTitle: 'Member Unbanned' },
-    kick: { emoji: '👟', label: 'Member Kick', pastTitle: 'Member Kicked' }
+    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned', icon: 'ban' },
+    unban: { emoji: '🟢', label: 'Member Unban', pastTitle: 'Member Unbanned', icon: 'unban' },
+    kick: { emoji: '👟', label: 'Member Kick', pastTitle: 'Member Kicked', icon: 'kick' }
 };
+
+// Attaches the matching Starry icon as the embed thumbnail and exposes the
+// attachment on `embed.iconFiles` so send sites can pass
+// `files: embed.iconFiles` (always safe: empty array when no icon applies).
+function applyEmbedIcon(embed, iconName) {
+    try {
+        if (iconName && hasIcon(iconName)) {
+            const attachment = iconAttachment(iconName);
+            embed.setThumbnail(`attachment://${attachment.name}`);
+            embed.iconFiles = [attachment];
+            return embed;
+        }
+    } catch (_) {}
+    embed.iconFiles = [];
+    return embed;
+}
 
 // Static lookup only: no dynamic member access (object-injection sinks) and
 // the allowlist is enforced by the switch itself.
@@ -61,7 +79,7 @@ function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild })
 
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    return embed;
+    return applyEmbedIcon(embed, spec.icon);
 }
 
 function buildConfirmComponents(caseId, action) {
@@ -118,7 +136,9 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId 
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    return embed;
+    // Green (passed) keeps the action icon; cancelled/expired embeds carry no
+    // icon so the red/grey side colour alone signals the outcome.
+    return applyEmbedIcon(embed, verdict === 'yes' ? spec.icon : null);
 }
 
 // Fully synchronous collector callbacks: every spawned promise carries its

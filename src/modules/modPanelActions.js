@@ -204,8 +204,8 @@ async function handlePanelButton(interaction) {
         try {
             const logEmbed = await executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator: user, guild });
             const logChannel = typeof client.getLogChannel === 'function' ? await client.getLogChannel(guild, 'moderate').catch(() => null) : null;
-            if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
-            await interaction.editReply({ embeds: [logEmbed], components: [] }).catch(() => {});
+            if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
+            await interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles, components: [] }).catch(() => {});
         } catch (error) {
             console.error(`[ModPanel] warn ${targetId} failed:`, error?.message || error);
             await interaction.editReply({ content: `❌ Failed to warn: \`${error?.message || 'unknown error'}\``, components: [] }).catch(() => {});
@@ -214,16 +214,20 @@ async function handlePanelButton(interaction) {
     }
 
     // Wick-style confirmation for destructive actions.
+    const confirmEmbed = mod.buildWickConfirmEmbed({ action, target: targetUser, moderator: user, reason, caseId, guild });
     await interaction.reply({
-        embeds: [mod.buildWickConfirmEmbed({ action, target: targetUser, moderator: user, reason, caseId, guild })],
+        embeds: [confirmEmbed],
+        files: confirmEmbed.iconFiles,
         components: [mod.buildWickConfirmComponents(caseId, action)],
         ephemeral: true
     }).catch(() => {});
 
     const verdict = await collectPanelVerdict(interaction, { caseId, action, moderatorId: user.id });
     if (verdict !== 'save') {
+        const outcomeEmbed = mod.buildWickOutcomeEmbed({ action, verdict, target: targetUser, moderator: user, reason, caseId, guild });
         await interaction.editReply({
-            embeds: [mod.buildWickOutcomeEmbed({ action, verdict, target: targetUser, moderator: user, reason, caseId, guild })],
+            embeds: [outcomeEmbed],
+            files: outcomeEmbed.iconFiles,
             components: []
         }).catch(() => {});
         return true;
@@ -232,8 +236,8 @@ async function handlePanelButton(interaction) {
     try {
         const logEmbed = await executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator: user, guild });
         const logChannel = typeof client.getLogChannel === 'function' ? await client.getLogChannel(guild, 'moderate').catch(() => null) : null;
-        if (logChannel) await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
-        await interaction.editReply({ embeds: [logEmbed], components: [] }).catch(() => {});
+        if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
+        await interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles, components: [] }).catch(() => {});
     } catch (error) {
         console.error(`[ModPanel] ${action} ${targetId} failed:`, error?.message || error);
         await interaction.editReply({ content: `❌ Failed to ${action}: \`${error?.message || 'unknown error'}\``, components: [] }).catch(() => {});
