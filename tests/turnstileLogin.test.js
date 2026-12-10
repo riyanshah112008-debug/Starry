@@ -65,9 +65,19 @@ test('OAuth login renders the public widget key but never the private secret', a
             assert.equal(response.status, 200);
             assert.match(html, /data-sitekey="public-widget-key"/);
             assert.match(html, /data-action="login"/);
+            // Invisible-mode readiness: the button waits for the token callbacks.
+            assert.match(html, /data-callback="starryTurnstileReady"/);
+            assert.match(html, /data-expired-callback="starryTurnstileExpired"/);
+            assert.match(html, /<script nonce="[A-Za-z0-9+/=]+">/);
+            assert.match(html, /b\.disabled=true/);
             assert.doesNotMatch(html, /private-server-secret/);
-            assert.match(response.headers.get('content-security-policy'), /challenges\.cloudflare\.com/);
-            assert.match(response.headers.get('content-security-policy'), /form-action 'self' https:\/\/discord\.com/);
+            const csp = response.headers.get('content-security-policy');
+            assert.match(csp, /challenges\.cloudflare\.com/);
+            assert.match(csp, /form-action 'self' https:\/\/discord\.com/);
+            // The inline script's nonce must be the exact one allowed by the CSP.
+            const htmlNonce = html.match(/<script nonce="([A-Za-z0-9+/=]+)">/)[1];
+            const cspNonce = csp.match(/script-src 'nonce-([A-Za-z0-9+/=]+)'/)[1];
+            assert.equal(htmlNonce, cspNonce);
             assert.equal(response.headers.get('cache-control'), 'no-store, private');
         });
     } finally {
