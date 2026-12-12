@@ -205,7 +205,6 @@ class CommandRegistry {
 
     init(client) {
         if (this._initialized) return;
-        installStarryDiscordUi(client);
         this._initialized = true;
 
         this.commands.clear();
