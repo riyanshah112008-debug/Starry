@@ -71,23 +71,26 @@ function keyForComponent(data, parentId = '') {
     const value = (String(data.custom_id || data.customId || parentId || '') + ' ' +
         String(data.label || data.placeholder || '')).toLowerCase();
     const rules = [
+        [/unban/, 'unban'], [/unmute/, 'unmute'], [/untimeout/, 'untimeout'],
+        [/ban/, 'ban'], [/kick/, 'kick'], [/mute/, 'mute'], [/timeout/, 'timeout'], [/warn/, 'warn-user'],
+        [/unlock/, 'unlock'], [/lockdown|lock/, 'lockdown'], [/security|raid|nuke|shield|anti.?nuke/, 'security'],
         [/help_btn_music|music|queue|play|pause|resume|skip|stop|volume|shuffle|loop|seek|previous|next|spotify|audio|track/, 'music'],
-        [/unban/, 'unban'], [/ban/, 'ban'], [/kick/, 'kick'], [/warn/, 'warn-user'],
-        [/timeout|mute/, 'timeout'], [/delete|purge|remove/, 'delete'], [/edit|nickname|rename/, 'edit'],
-        [/unlock/, 'unlock'], [/lockdown|lock/, 'lockdown'],
-        [/help_btn_mod|moderation|modpanel|mod_panel|case/, 'mod-action'],
-        [/help_btn_booster|booster|boost|economy|shop|gift/, 'gift'],
+        [/dj|equalizer|filter|sound/, 'dj'], [/giveaway|reroll|winner/, 'giveaway'],
+        [/ticket|support|transcript/, 'ticket'], [/confession|whisper/, 'confession'],
+        [/birthday|birth/, 'birthday'], [/starboard|showcase/, 'starboard'],
+        [/verify|verification|captcha/, 'verify'], [/level|rank|xp/, 'leveling'],
+        [/automod|anti.?spam|anti.?link|anti.?emoji/, 'automod'],
+        [/help_btn_mod|moderation|modpanel|mod_panel|mod action/, 'mod-action'],
+        [/logs?|audit/, 'logs'], [/manage.?user|user.?management|member.?management/, 'manage-user'],
+        [/user.?info|userinfo|member.?info|avatar|profile|whois/, 'user-info'],
+        [/manage.?roles|role/, 'manage-roles'], [/manage.?server|server.?info|guild.?info|channel.?info/, 'manage-server'],
+        [/reason|edit|nickname|rename/, 'edit'], [/delete|purge|remove/, 'delete'],
+        [/announcement|broadcast|news/, 'announcement'], [/premium|subscription|perk|upgrade/, 'premium'],
+        [/help_btn_booster|booster|boost|economy|shop|gift|nitro|reward/, 'gift'],
         [/help_btn_util|utility|help|category|overview|home/, 'help'],
-        [/help_btn_eco|economy|shop/, 'gift'],
-        [/ticket|support|transcript/, 'ticket'], [/giveaway|reroll|winner/, 'giveaway'],
-        [/dj|equalizer|filter|sound/, 'dj'], [/verify|verification|captcha/, 'verify'],
-        [/manage.?roles|role/, 'manage-roles'],
-        [/confession|whisper/, 'confession'], [/level|rank|xp/, 'leveling'],
-        [/automod|anti.?spam|anti.?link|anti.?emoji/, 'automod'], [/security|raid|nuke|shield/, 'security'],
-        [/premium|subscription|perk|upgrade/, 'premium'], [/starboard|showcase/, 'starboard'],
-        [/birthday|birth/, 'birthday'], [/reaction.?role/, 'reaction-roles'],
-        [/media|avatar|image|banner|attachment/, 'media'], [/magic|ai|artwork/, 'magic'],
-        [/announcement|broadcast/, 'announcement'], [/link|dashboard|portal|invite/, 'link']
+        [/help_btn_eco|economy|shop/, 'gift'], [/reaction.?role/, 'reaction-roles'],
+        [/media|avatar|image|banner|attachment/, 'media'], [/ai|artwork|generate|spark/, 'ai-features'],
+        [/magic|social|arcade|game/, 'magic'], [/link|dashboard|portal|invite|website/, 'link']
     ];
     const found = rules.find(function (entry) { return entry[0].test(value); });
     return found ? found[1] : inferStarryEmojiKey(value, 'features');
