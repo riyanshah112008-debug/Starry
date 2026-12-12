@@ -27,9 +27,7 @@ function getTargetUserId(ctx, argIndex = 0) {
     const explicitId = parseDiscordUserId(args[argIndex]);
     if (explicitId) return explicitId;
     const mentioned = getMentionedUser(ctx);
-    return mentioned && /^\\d{17,20}$/.test(String(mentioned.id || ''))
-        ? String(mentioned.id)
-        : null;
+    return mentioned ? parseDiscordUserId(String(mentioned.id || '')) : null;
 }
 
 async function resolveModerationTarget(ctx, argIndex = 0) {
