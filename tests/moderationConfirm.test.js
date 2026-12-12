@@ -32,7 +32,7 @@ test('confirmation embed mirrors the Wick layout', () => {
         caseId: 54321
     }).toJSON();
 
-    assert.equal(embed.author.name, '🔨 Member Ban Confirmation');
+    assert.equal(embed.author.name, 'Member Ban Confirmation');
     assert.equal(embed.color, undefined, 'pending confirmation must not show an embed accent strip');
     const names = embed.fields.map(f => f.name);
     assert.ok(names.includes('👤 User'));
