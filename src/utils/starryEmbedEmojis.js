@@ -1,20 +1,14 @@
 'use strict';
 
 const { getCachedModerationEmojis, emojiToken } = require('./moderationEmojis');
+const { stripDiscordEmoji, emojiMentionToObject } = require('./starryDiscordUi');
 
 function stripUnicodeEmoji(value) {
-    if (typeof value !== 'string') return value;
-    return value
-        .replace(/(?:[#*0-9]\\uFE0F?\\u20E3)/gu, '')
-        .replace(/[\\p{Extended_Pictographic}\\p{Emoji_Modifier}\\uFE0F\\u200D\\u20E3\\u{1F1E6}-\\u{1F1FF}]/gu, '')
-        .replace(/[ \\t]{2,}/g, ' ')
-        .replace(/^[ \\t]+|[ \\t]+$/gm, '');
+    return stripDiscordEmoji(value);
 }
 
 function starryButtonEmoji(emojis, key) {
-    const token = emojiToken(emojis, key || 'features');
-    const match = /^<a?:([a-zA-Z0-9_]{2,32}):(\\d{17,20})>$/.exec(token);
-    return match ? { id: match[2], name: match[1] } : undefined;
+    return emojiMentionToObject(emojiToken(emojis, key || 'features'));
 }
 
 function inferStarryEmojiKey(value, fallback = 'features') {
