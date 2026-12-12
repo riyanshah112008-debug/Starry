@@ -129,17 +129,17 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId,
     const actionEmoji = emojiToken(emojis, action);
     const embed = new EmbedBuilder().setColor(color).setAuthor({ name: `${actionEmoji}${actionEmoji ? ' ' : ''}${authorName}` });
     if (target) {
-        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User', '👤'), value: `<@${target.id}> (\`${targetTag(target)}\`)`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${targetTag(target)}\`)`, inline: false });
     }
     if (moderator) {
         embed.addFields({
-            name: formatEmojiLabel(emojis, 'moderator', 'Moderator', '🛡️'),
+            name: formatEmojiLabel(emojis, 'moderator', 'Moderator'),
             value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`,
             inline: false
         });
     }
     if (reason) {
-        embed.addFields({ name: formatEmojiLabel(emojis, 'reason', 'Reason', '📝'), value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'reason', 'Reason'), value: `>>> ${reason}`, inline: false });
     }
     if (caseId) embed.addFields({ name: formatEmojiLabel(emojis, 'case', 'Case ID'), value: `\`#${caseId}\``, inline: true });
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
