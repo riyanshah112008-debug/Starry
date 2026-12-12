@@ -10,6 +10,17 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 
 const { hasIcon, iconAttachment } = require('./embedIcons');
 const { formatEmojiLabel } = require('./moderationEmojis');
+const { stripUnicodeEmoji } = require('./starryEmbedEmojis');
+
+function sanitizeModerationEmbed(embed) {
+    const data = embed.data;
+    if (data.author?.name) data.author.name = stripUnicodeEmoji(data.author.name);
+    if (data.footer?.text) data.footer.text = stripUnicodeEmoji(data.footer.text);
+    if (Array.isArray(data.fields)) data.fields = data.fields.map(field => ({ ...field, name: stripUnicodeEmoji(field.name), value: stripUnicodeEmoji(field.value) }));
+    if (data.title) data.title = stripUnicodeEmoji(data.title);
+    if (data.description) data.description = stripUnicodeEmoji(data.description);
+    return embed;
+}
 
 const CONFIRM_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -35,7 +46,7 @@ function applyEmbedIcon(embed, iconName) {
         }
     } catch (_) {}
     embed.iconFiles = [];
-    return embed;
+    return sanitizeModerationEmbed(embed);
 }
 
 // Static lookup only: no dynamic member access (object-injection sinks) and
