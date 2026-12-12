@@ -22,6 +22,7 @@ const config = require('../config');
 const { CommandContext, ONE_YEAR_MS, EPHEMERAL_FLAG } = require('../utils/contextHelper');
 const { usesNativeInteraction } = require('../utils/commandExecutionContract');
 const { buildCategoryEmbed, createHelpComponents } = require('../utils/helpHelper');
+const { ensureModerationEmojis } = require('../utils/moderationEmojis');
 const User = require('../models/User');
 const { buildBirthdayFilter } = require('../utils/discordSnowflake');
 const { registerInteractionHandler } = require('../utils/interactionHandler');
@@ -891,9 +892,10 @@ NaN
                 // Mention Greeting Card Quick Actions
                 if (customId === 'mention_help_btn') {
                     const prefix = interaction.guild ? await getGuildPrefix(interaction.guild.id) : (config.DEFAULT_PREFIX || ',');
+                    const emojis = await ensureModerationEmojis(interaction.guild);
                     return await interaction.reply({
-                        embeds: [buildCategoryEmbed('home', prefix)],
-                        components: createHelpComponents(),
+                        embeds: [buildCategoryEmbed('home', prefix, emojis)],
+                        components: createHelpComponents(emojis),
                         flags: EPHEMERAL_FLAG
                     }).catch(() => {});
                 }
@@ -916,9 +918,10 @@ NaN
                     }
 
                     const prefix = config.DEFAULT_PREFIX || ',';
+                    const emojis = await ensureModerationEmojis(interaction.guild);
                     return await interaction.update({
-                        embeds: [buildCategoryEmbed(targetCat, prefix)],
-                        components: createHelpComponents()
+                        embeds: [buildCategoryEmbed(targetCat, prefix, emojis)],
+                        components: createHelpComponents(emojis)
                     }).catch(() => {});
                 }
 
