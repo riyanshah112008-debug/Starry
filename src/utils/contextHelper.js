@@ -8,6 +8,7 @@ const { MessageFlags, EmbedBuilder, PermissionFlagsBits } = require('discord.js'
 const config = require('../config');
 const { withPrefixReplyPolicy } = require('./prefixReplyPolicy');
 const { getGuildLanguage, getGuildLanguageSync, localizePayload } = require('./i18n');
+const { prepareStarryPayload } = require('./starryEmbedEmojis');
 
 const EPHEMERAL_FLAG = (MessageFlags && MessageFlags.Ephemeral) ? MessageFlags.Ephemeral : 64;
 const ONE_YEAR_MS = config.ONE_YEAR_MS || 2147483647;
@@ -173,6 +174,8 @@ class CommandContext {
             } catch (e) {}
         }
 
+        payload = prepareStarryPayload(payload, this.guild);
+
         if (this.isSlash) {
             if (this.source.deferred || this.source.replied) {
                 this.replyMessage = await this.source.editReply(payload).catch(() => null);
@@ -228,6 +231,7 @@ class CommandContext {
             payload = localizePayload(payload, this.lang);
         }
 
+        payload = prepareStarryPayload(payload, this.guild);
         if (this.isSlash) {
             this.replyMessage = await this.source.editReply(payload).catch(() => null);
         } else {
@@ -249,6 +253,7 @@ class CommandContext {
             payload = localizePayload(payload, this.lang);
         }
 
+        payload = prepareStarryPayload(payload, this.guild);
         if (this.isSlash) {
             return await this.source.followUp(payload).catch(() => null);
         } else {
@@ -267,6 +272,7 @@ class CommandContext {
         if (this.lang && this.lang !== 'en') {
             payload = localizePayload(payload, this.lang);
         }
+        payload = prepareStarryPayload(payload, this.guild);
         if (this.channel) {
             return await this.channel.send(payload).catch(() => null);
         }
