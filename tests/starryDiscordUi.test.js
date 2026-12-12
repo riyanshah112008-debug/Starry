@@ -2,7 +2,8 @@
 const assert = require('node:assert/strict');
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
 const { EMOJI_SPECS } = require('../src/utils/moderationEmojis');
-const { sanitizeStarryPayload, stripDiscordEmoji } = require('../src/utils/starryDiscordUi');
+const { sanitizeStarryPayload, stripDiscordEmoji, installStarryDiscordUi } = require('../src/utils/starryDiscordUi');
+const { EventEmitter } = require('node:events');
 
 const byName = new Map();
 EMOJI_SPECS.filter(spec => spec.name.startsWith('starry_')).forEach((spec, index) => {
@@ -54,6 +55,51 @@ const guild = {
     assert.equal(optionData[1].emoji.name, 'starry_mod_action');
     assert.equal(optionData[2].emoji.name, 'starry_help');
     assert.equal(stripDiscordEmoji('✅ Ready 🎉'), 'Ready');
+
+    // The installed client-level policy must sanitize direct channel sends
+    // and native interaction replies, not only CommandContext payloads.
+    const sentPayloads = [];
+    const channel = {
+        id: '199999999999999991',
+        guild,
+        send: async payload => {
+            sentPayloads.push(payload);
+            return {
+                guild,
+                channel,
+                edit: async next => { sentPayloads.push(next); return null; }
+            };
+        }
+    };
+    const client = new EventEmitter();
+    client.channels = { cache: new Map([[channel.id, channel]]) };
+    client.guilds = { cache: new Map([[guild.id, guild]]) };
+    installStarryDiscordUi(client);
+
+    const directEmbed = new EmbedBuilder().setTitle('🎵 Direct channel message');
+    await channel.send({ embeds: [directEmbed] });
+    assert.ok(directEmbed.data.title.startsWith('<:starry_music:'));
+    assert.ok(!/[🎵]/u.test(directEmbed.data.title));
+
+    const interaction = {
+        guild,
+        channel,
+        reply: async payload => { sentPayloads.push(payload); return null; },
+        deferred: false,
+        replied: false
+    };
+    client.emit('interactionCreate', interaction);
+    const slashEmbed = new EmbedBuilder().setTitle('🎁 Native slash response');
+    await interaction.reply({ embeds: [slashEmbed] });
+    assert.ok(slashEmbed.data.title.startsWith('<:starry_gift:'));
+    assert.ok(!/[🎁]/u.test(slashEmbed.data.title));
+
+    // The policy must also strip default emoji from DMs, where no guild icon
+    // is available, rather than leaving Discord's built-in emoji behind.
+    const dmPayload = { embeds: [new EmbedBuilder().setTitle('✅ Direct message')] };
+    await sanitizeStarryPayload(dmPayload, null);
+    assert.equal(dmPayload.embeds[0].data.title, 'Direct message');
+
     const { buildCategoryEmbed, createHelpComponents } = require('../src/utils/helpHelper');
     const helpEmbed = buildCategoryEmbed('home', ',');
     const helpRows = createHelpComponents();
