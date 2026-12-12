@@ -29,6 +29,24 @@ const { registerInteractionHandler } = require('../utils/interactionHandler');
 const { isExecutableCommand } = require('../utils/prefixCommandGuard');
 const { decorateStarryPayload } = require('../utils/starryEmbedEmojis');
 
+function installStarryChannelPayloadNormalizer() {
+    const { TextChannel, ThreadChannel } = require('discord.js');
+    for (const ChannelClass of [TextChannel, ThreadChannel]) {
+        const prototype = ChannelClass?.prototype;
+        if (!prototype || prototype._starryPayloadNormalizerInstalled || typeof prototype.send !== 'function') continue;
+        const originalSend = prototype.send;
+        Object.defineProperty(prototype, '_starryPayloadNormalizerInstalled', { value: true });
+        prototype.send = async function (payload, ...args) {
+            let normalized = payload;
+            const guild = this.guild || this.parent?.guild || null;
+            if (guild && normalized && typeof normalized === 'object' && (normalized.embeds || normalized.components)) {
+                try { normalized = await decorateStarryPayload(normalized, guild); } catch (_) {}
+            }
+            return originalSend.call(this, normalized, ...args);
+        };
+    }
+}
+
 function installStarryInteractionPayloadNormalizer(interaction) {
     if (!interaction?.guild || interaction._starryPayloadNormalizerInstalled) return;
     try {
@@ -291,6 +309,7 @@ class CommandRegistry {
 
         console.log(`✅ [Master Command Registry] Loaded ${this.commands.size} base commands (${this.commands.size + this.aliases.size} with aliases) across ${this.categories.size} categories!`);
 
+        installStarryChannelPayloadNormalizer();
         this.registerPrefixDispatcher(client);
         this.registerInteractionDispatcher(client);
 
