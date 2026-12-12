@@ -197,7 +197,7 @@ async function getOrCreateCategory(guild, name, overwrites = []) {
 // ==========================================
 function createStarryLogEmbed({ title, emoji, color, target, moderator, reason, duration, expiresAt, caseId, extraFields = [], guild }) {
     const embed = new EmbedBuilder()
-        .setColor(color || '#ED4245')
+        .setColor(color || '#F59A45')
         .setAuthor({ 
             name: `${emoji ? emoji + ' ' : ''}${title}`, 
             iconURL: target?.displayAvatarURL ? target.displayAvatarURL({ dynamic: true }) : (guild?.iconURL({ dynamic: true }) || null)
@@ -206,13 +206,13 @@ function createStarryLogEmbed({ title, emoji, color, target, moderator, reason, 
     if (target) {
         const targetTag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
         const targetId = target.id || 'N/A';
-        embed.addFields({ name: '👤 Target User', value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
+        embed.addFields({ name: '👤 Target User', value: `<@${targetId}> · \`${targetTag}\` · \`${targetId}\``, inline: false });
     }
 
     if (moderator) {
         const modTag = moderator.tag || (moderator.user ? moderator.user.tag : moderator.username || 'System Automation');
         const modId = moderator.id || 'N/A';
-        embed.addFields({ name: '🛡️ Moderator', value: `<@${modId}> (\`${modTag}\`)\n**Moderator ID:** \`${modId}\``, inline: false });
+        embed.addFields({ name: '🛡️ Moderator', value: `<@${modId}> · \`${modTag}\` · \`${modId}\``, inline: false });
     } else {
         embed.addFields({ name: '🛡️ Moderator', value: '`System Automation / Audit Log`', inline: false });
     }
