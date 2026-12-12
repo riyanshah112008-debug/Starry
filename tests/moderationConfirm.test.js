@@ -33,9 +33,8 @@ test('confirmation embed mirrors the Wick layout', () => {
     }).toJSON();
 
     assert.equal(embed.author.name, 'Member Ban Confirmation');
-    assert.equal(embed.color, 0xF28C28);
-    assert.equal(embed.thumbnail, undefined, 'confirmation should not display a large action image');
     assert.equal(embed.color, 0xF28C28, 'pending confirmation uses the Starry orange accent');
+    assert.equal(embed.thumbnail, undefined, 'confirmation should not display a large action image');
     const names = embed.fields.map(f => f.name);
     assert.ok(names.includes('👤 User'));
     assert.ok(names.includes('🛡️ Moderator'));
@@ -57,7 +56,7 @@ test('confirmation embed shows duration only when provided', () => {
         duration: mod.formatWickDuration(120),
         caseId: 2
     }).toJSON();
-    const durationField = withDuration.fields.find(f => f.name === 'Duration');
+    const durationField = withDuration.fields.find(f => f.name === '⏱️ Duration');
     assert.equal(durationField.value, '`2 hour(s)`');
 });
 
