@@ -36,27 +36,27 @@ test('confirmation embed mirrors the Wick layout', () => {
     assert.equal(embed.color, Number.parseInt('F28C28', 16), 'pending confirmation uses the Starry orange accent');
     assert.equal(embed.thumbnail, undefined, 'confirmation should not display a large action image');
     const names = embed.fields.map(f => f.name);
-    assert.ok(names.includes('👤 User'));
-    assert.ok(names.includes('🛡️ Moderator'));
-    assert.ok(names.includes('📝 Reason'));
-    const userField = embed.fields.find(f => f.name === '👤 User');
+    assert.ok(names.includes('User'));
+    assert.ok(names.includes('Moderator'));
+    assert.ok(names.includes('Reason'));
+    const userField = embed.fields.find(f => f.name === 'User');
     assert.ok(userField.value.includes('<@123456789012345678>'));
     assert.ok(userField.value.includes('**User ID:** `123456789012345678`'));
-    const reasonField = embed.fields.find(f => f.name === '📝 Reason');
+    const reasonField = embed.fields.find(f => f.name === 'Reason');
     assert.equal(reasonField.value, '>>> NSFW user');
     assert.equal(embed.footer.text, 'Starry Moderation Engine • Case #54321');
 });
 
 test('confirmation embed shows duration only when provided', () => {
     const without = mod.buildWickConfirmEmbed({ action: 'ban', target: TARGET, caseId: 1 }).toJSON();
-    assert.ok(!without.fields.some(f => f.name === '⏱️ Duration'));
+    assert.ok(!without.fields.some(f => f.name === 'Duration'));
     const withDuration = mod.buildWickConfirmEmbed({
         action: 'timeout',
         target: TARGET,
         duration: mod.formatWickDuration(120),
         caseId: 2
     }).toJSON();
-    const durationField = withDuration.fields.find(f => f.name === '⏱️ Duration');
+    const durationField = withDuration.fields.find(f => f.name === 'Duration');
     assert.equal(durationField.value, '`2 hour(s)`');
 });
 
@@ -104,7 +104,8 @@ test('only the commanding moderator may press the buttons', () => {
 test('outcome embeds: save is green past-tense, cancel red, expired grey', () => {
     const saved = mod.buildWickOutcomeEmbed({ action: 'ban', verdict: 'save', target: TARGET, caseId: 54321 }).toJSON();
     assert.equal(saved.author.name, 'Member Banned');
-    assert.ok(saved.fields.some(f => f.name === '👤 User'));
+    assert.ok(!saved.fields.some(f => /[👤🛡️📝⏱️]/u.test(f.name)));
+    assert.ok(saved.fields.some(f => f.name === 'User'));
     assert.equal(saved.thumbnail, undefined);
 
     const cancelled = mod.buildWickOutcomeEmbed({ action: 'kick', verdict: 'cancel', caseId: 7 }).toJSON();
