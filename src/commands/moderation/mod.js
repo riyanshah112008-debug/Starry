@@ -150,7 +150,7 @@ function buildStarryLogEmbed({ title, color, target, moderator, reason, duration
     // Use the server's custom emoji ID in the author line. No PNG attachment
     // is sent, preventing a large standalone gavel image below the embed.
     embed.iconFiles = [];
-    return embed;
+    return sanitizeModerationEmbed(embed);
 }
 
 // ==========================================
@@ -209,7 +209,7 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
     embed.iconFiles = [];
-    return embed;
+    return sanitizeModerationEmbed(embed);
 }
 
 function buildWickConfirmComponents(caseId, action) {
@@ -268,7 +268,7 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, dur
     // Keep the outcome card compact; embed colour communicates
     // whether the action succeeded, was cancelled, or expired.
     embed.iconFiles = [];
-    return embed;
+    return sanitizeModerationEmbed(embed);
 }
 
 // Fully synchronous: every spawned promise carries its own .catch, so no
