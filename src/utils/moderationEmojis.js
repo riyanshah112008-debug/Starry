@@ -101,7 +101,7 @@ function getCachedModerationEmojis(guild) {
 async function ensureModerationEmojis(guild) {
     if (!guild || !guild.id || !guild.emojis) return EMPTY_EMOJIS;
     const cached = guildEmojiCache.get(guild.id);
-    if (cached && cached.expiresAt > Date.now()) return cached.value;
+    if (cached && cached.expiresAt > Date.now() && Object.keys(cached.value || {}).length > 0) return cached.value;
     if (guildEmojiJobs.has(guild.id)) return guildEmojiJobs.get(guild.id);
 
     const job = (async () => {
