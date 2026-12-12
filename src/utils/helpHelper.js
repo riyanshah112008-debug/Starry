@@ -1,16 +1,16 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
 const config = require('../config');
-const { emojiToken } = require('./moderationEmojis');
+const { emojiToken, formatEmojiLabel } = require('./moderationEmojis');
 
 const BASE_HELP_CATEGORIES = [
-    { id: 'music', label: 'Music & Hi-Fi Audio (37)', desc: 'Playback, Autoplay, Spotify, DSP filters, 24/7 & controller', emoji: '🎵' },
-    { id: 'mod', label: 'Moderation & AutoMod (45+)', desc: 'AutoMod for emojis & links, bans, mutes, lockdowns & nukes', emoji: '🛡️' },
-    { id: 'booster', label: 'Booster Studio & Shared Roles (4)', desc: 'Custom roles, shared booster perks & administration', emoji: '🚀' },
-    { id: 'util', label: 'Utility & AI Innovations (50+)', desc: 'Spark AI, Astral Portal, Pulse, Code Studio & Gazette', emoji: '🛠️' },
-    { id: 'social', label: 'Social & Expressions (44)', desc: 'Hug, kiss, slap, anime GIFs, interactions & counters', emoji: '🎭' },
-    { id: 'eco', label: 'Economy & RPG Adventure (32)', desc: 'Passport, beg, scavenge, heists, crates, shop & mining', emoji: '💰' },
-    { id: 'game', label: 'Cosmic Arcade & Boss Raids (12)', desc: 'Co-op World Boss Raids, Blackjack, Mines & Wordle', emoji: '🎮' },
-    { id: 'sys', label: 'Multi-Bot & Systems (26)', desc: 'Multi-bot cluster, automated giveaways & tickets', emoji: '🤖' }
+    { id: 'music', label: 'Music & Hi-Fi Audio (37)', desc: 'Playback, Autoplay, Spotify, DSP filters, 24/7 & controller' },
+    { id: 'mod', label: 'Moderation & AutoMod (45+)', desc: 'AutoMod for emojis & links, bans, mutes, lockdowns & nukes' },
+    { id: 'booster', label: 'Booster Studio & Shared Roles (4)', desc: 'Custom roles, shared booster perks & administration' },
+    { id: 'util', label: 'Utility & AI Innovations (50+)', desc: 'Spark AI, Astral Portal, Pulse, Code Studio & Gazette' },
+    { id: 'social', label: 'Social & Expressions (44)', desc: 'Hug, kiss, slap, anime GIFs, interactions & counters' },
+    { id: 'eco', label: 'Economy & RPG Adventure (32)', desc: 'Passport, beg, scavenge, heists, crates, shop & mining' },
+    { id: 'game', label: 'Cosmic Arcade & Boss Raids (12)', desc: 'Co-op World Boss Raids, Blackjack, Mines & Wordle' },
+    { id: 'sys', label: 'Multi-Bot & Systems (26)', desc: 'Multi-bot cluster, automated giveaways & tickets' }
 ];
 
 function getHelpCategories() { return BASE_HELP_CATEGORIES; }
@@ -156,44 +156,57 @@ function buildCategoryEmbed(catId, customPrefix, emojis = null) {
                 `Select a category from the dropdown menu below or click the quick action buttons.`
             )
             .addFields(
-                { name: '🎵 Music (37)', value: `\`${prefix}play\`, \`${prefix}autoplay\`, \`${prefix}spotify\``, inline: true },
-                { name: '🛡️ Moderation (40+)', value: `\`${prefix}ban\`, \`${prefix}lockdown\`, \`${prefix}modpanel\``, inline: true },
-                { name: '🚀 Vanity & Colors (6)', value: `\`${prefix}color\`, \`${prefix}boosterrole\`, \`${prefix}boostperks\``, inline: true },
-                { name: '🛠️ Utility (50+)', value: `\`${prefix}spark\`, \`${prefix}portal\`, \`${prefix}remind\``, inline: true },
-                { name: '🎮 Arcade (12)', value: `\`${prefix}raid\`, \`${prefix}blackjack\`, \`${prefix}mines\``, inline: true },
-                { name: '💰 Economy (32)', value: `\`${prefix}profile\`, \`${prefix}crime\`, \`${prefix}shop\``, inline: true },
-                { name: '🎭 Social (44)', value: `\`${prefix}hug\`, \`${prefix}kiss\`, \`${prefix}bonk\``, inline: true },
-                { name: '🤖 Systems', value: `\`${prefix}multibot\`, \`${prefix}telemetry\``, inline: true }
+                { name: formatEmojiLabel(emojis, 'music', 'Music (37)'), value: `\`${prefix}play\`, \`${prefix}autoplay\`, \`${prefix}spotify\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'mod-action', 'Moderation (40+)'), value: `\`${prefix}ban\`, \`${prefix}lockdown\`, \`${prefix}modpanel\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'gift', 'Vanity & Colors (6)'), value: `\`${prefix}color\`, \`${prefix}boosterrole\`, \`${prefix}boostperks\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'help', 'Utility (50+)'), value: `\`${prefix}spark\`, \`${prefix}portal\`, \`${prefix}remind\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'magic', 'Arcade (12)'), value: `\`${prefix}raid\`, \`${prefix}blackjack\`, \`${prefix}mines\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'gift', 'Economy (32)'), value: `\`${prefix}profile\`, \`${prefix}crime\`, \`${prefix}shop\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'magic', 'Social (44)'), value: `\`${prefix}hug\`, \`${prefix}kiss\`, \`${prefix}bonk\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'features', 'Systems'), value: `\`${prefix}multibot\`, \`${prefix}telemetry\``, inline: true }
             );
 
     }
+    const stripUnicodeEmoji = value => typeof value === 'string'
+        ? value.replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D\u20E3\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/\s{2,}/g, ' ').trim()
+        : value;
     const iconKeys = { music: 'music', mod: 'mod-action', booster: 'gift', util: 'help', social: 'magic', eco: 'gift', game: 'magic', sys: 'features', home: 'help' };
     const token = emojiToken(emojis, iconKeys[catId] || 'help');
-    if (token && embed.data.title && !embed.data.title.startsWith(token)) embed.setTitle(`${token} ${embed.data.title}`.slice(0, 256));
+    const cleanTitle = stripUnicodeEmoji(embed.data.title || '');
+    if (cleanTitle) embed.setTitle(token ? `${token} ${cleanTitle}`.slice(0, 256) : cleanTitle.slice(0, 256));
+    if (typeof embed.data.description === 'string') embed.setDescription(stripUnicodeEmoji(embed.data.description));
+    if (Array.isArray(embed.data.fields)) embed.setFields(embed.data.fields.map(field => ({ ...field, name: stripUnicodeEmoji(field.name), value: stripUnicodeEmoji(field.value) })));
     return embed;
 }
 
-function createHelpComponents() {
+function createHelpComponents(emojis = null) {
     const categories = getHelpCategories();
+    const toDiscordEmoji = (key) => {
+        const token = emojiToken(emojis, key);
+        const match = /^<a?:([a-zA-Z0-9_]{2,32}):(\d{17,20})>$/.exec(token);
+        return match ? { id: match[2], name: match[1] } : undefined;
+    };
+    const iconKeys = { music: 'music', mod: 'mod-action', booster: 'gift', util: 'help', social: 'magic', eco: 'gift', game: 'magic', sys: 'features', home: 'help' };
+    const categoryOptions = categories.map(c => ({ label: c.label, description: c.desc, value: c.id, ...(toDiscordEmoji(iconKeys[c.id]) ? { emoji: toDiscordEmoji(iconKeys[c.id]) } : {}) }));
 
     const selectMenu = new ActionRowBuilder().addComponents(
         new StringSelectMenuBuilder()
             .setCustomId('help_select')
-            .setPlaceholder('📂 Choose a command category...')
+            .setPlaceholder('Choose a command category...')
             .addOptions([
-                { label: 'Overview / Home', description: 'Main bot dashboard and quick stats', value: 'home', emoji: '🏠' },
-                ...categories.map(c => ({ label: c.label, description: c.desc, value: c.id, emoji: c.emoji }))
+                { label: 'Overview / Home', description: 'Main bot dashboard and quick stats', value: 'home', ...(toDiscordEmoji('help') ? { emoji: toDiscordEmoji('help') } : {}) },
+                ...categoryOptions
             ])
     );
 
     const buttons = [
-        new ButtonBuilder().setCustomId('help_btn_music').setLabel('Music').setEmoji('🎵').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('help_btn_mod').setLabel('Mod').setEmoji('🛡️').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('help_btn_booster').setLabel('Booster').setEmoji('🚀').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('help_btn_util').setLabel('Utility').setEmoji('🛠️').setStyle(ButtonStyle.Secondary)
-    ];
-
-    buttons.push(new ButtonBuilder().setCustomId('help_btn_eco').setLabel('Economy').setEmoji('💰').setStyle(ButtonStyle.Secondary));
+        ['music', 'Music'], ['mod', 'Mod'], ['booster', 'Booster'], ['util', 'Utility'], ['eco', 'Economy']
+    ].map(([key, label]) => {
+        const button = new ButtonBuilder().setCustomId(`help_btn_${key}`).setLabel(label).setStyle(ButtonStyle.Secondary);
+        const icon = toDiscordEmoji(iconKeys[key] || 'help');
+        if (icon) button.setEmoji(icon);
+        return button;
+    });
 
     const buttonsRow = new ActionRowBuilder().addComponents(buttons);
 

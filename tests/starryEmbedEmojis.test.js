@@ -2,7 +2,8 @@
 
 const assert = require('node:assert/strict');
 const { EmbedBuilder } = require('discord.js');
-const { decorateStarryEmbed } = require('../src/utils/starryEmbedEmojis');
+const { decorateStarryEmbed, decorateStarryPayload } = require('../src/utils/starryEmbedEmojis');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
 (async () => {
     const guild = {
@@ -10,7 +11,8 @@ const { decorateStarryEmbed } = require('../src/utils/starryEmbedEmojis');
         emojis: {
             cache: new Map([
                 ['giveaway', { id: '123456789012345679', name: 'starry_giveaway' }],
-                ['music', { id: '123456789012345680', name: 'starry_music' }]
+                ['music', { id: '123456789012345680', name: 'starry_music' }],
+                ['ban', { id: '123456789012345681', name: 'starry_ban' }]
             ]),
             fetch: async function () { return this.cache; }
         }
@@ -30,6 +32,19 @@ const { decorateStarryEmbed } = require('../src/utils/starryEmbedEmojis');
     const unchanged = new EmbedBuilder().setTitle('Fallback title');
     await decorateStarryEmbed(unchanged, guild, 'missing-icon');
     assert.equal(unchanged.data.title, 'Fallback title');
+
+    const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('mod_ban').setLabel('🔨 Ban').setEmoji('🔨').setStyle(ButtonStyle.Danger)
+    );
+    const payload = await decorateStarryPayload({
+        embeds: [{ title: '🎵 Music panel', description: '✨ Queue ready' }],
+        components: [row]
+    }, guild);
+    assert.ok(payload.embeds[0].title.startsWith('<:starry_music:123456789012345680>'));
+    assert.ok(!/\p{Extended_Pictographic}/u.test(payload.embeds[0].title));
+    assert.ok(!/\p{Extended_Pictographic}/u.test(payload.embeds[0].description));
+    assert.equal(payload.components[0].components[0].data.emoji.id, '123456789012345681', 'button receives the matching server custom emoji ID');
+    assert.equal(payload.components[0].components[0].data.label, 'Ban');
 
     console.log('Starry feature embed emoji tests passed.');
 })().catch(error => {

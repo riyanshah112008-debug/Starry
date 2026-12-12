@@ -22,10 +22,50 @@ const config = require('../config');
 const { CommandContext, ONE_YEAR_MS, EPHEMERAL_FLAG } = require('../utils/contextHelper');
 const { usesNativeInteraction } = require('../utils/commandExecutionContract');
 const { buildCategoryEmbed, createHelpComponents } = require('../utils/helpHelper');
+const { ensureModerationEmojis } = require('../utils/moderationEmojis');
 const User = require('../models/User');
 const { buildBirthdayFilter } = require('../utils/discordSnowflake');
 const { registerInteractionHandler } = require('../utils/interactionHandler');
 const { isExecutableCommand } = require('../utils/prefixCommandGuard');
+const { decorateStarryPayload } = require('../utils/starryEmbedEmojis');
+
+function installStarryChannelPayloadNormalizer() {
+    const { TextChannel, ThreadChannel } = require('discord.js');
+    for (const ChannelClass of [TextChannel, ThreadChannel]) {
+        const prototype = ChannelClass?.prototype;
+        if (!prototype || prototype._starryPayloadNormalizerInstalled || typeof prototype.send !== 'function') continue;
+        const originalSend = prototype.send;
+        Object.defineProperty(prototype, '_starryPayloadNormalizerInstalled', { value: true });
+        prototype.send = async function (payload, ...args) {
+            let normalized = payload;
+            const guild = this.guild || this.parent?.guild || null;
+            if (guild && normalized && typeof normalized === 'object' && (normalized.embeds || normalized.components)) {
+                try { normalized = await decorateStarryPayload(normalized, guild); } catch (_) {}
+            }
+            return originalSend.call(this, normalized, ...args);
+        };
+    }
+}
+
+function installStarryInteractionPayloadNormalizer(interaction) {
+    if (!interaction?.guild || interaction._starryPayloadNormalizerInstalled) return;
+    try {
+        Object.defineProperty(interaction, '_starryPayloadNormalizerInstalled', { value: true, configurable: false });
+        for (const method of ['reply', 'editReply', 'followUp', 'update']) {
+            if (typeof interaction[method] !== 'function') continue;
+            const original = interaction[method].bind(interaction);
+            interaction[method] = async (payload, ...args) => {
+                let normalized = payload;
+                if (normalized && typeof normalized === 'object') {
+                    try { normalized = await decorateStarryPayload(normalized, interaction.guild); } catch (_) {}
+                }
+                return original(normalized, ...args);
+            };
+        }
+    } catch (error) {
+        console.warn('[Starry Emojis] Native interaction normalization unavailable:', error?.name || 'Error');
+    }
+}
 
 // Guild Prefix In-Memory Cache
 const guildPrefixCache = new Map();
@@ -269,6 +309,7 @@ class CommandRegistry {
 
         console.log(`✅ [Master Command Registry] Loaded ${this.commands.size} base commands (${this.commands.size + this.aliases.size} with aliases) across ${this.categories.size} categories!`);
 
+        installStarryChannelPayloadNormalizer();
         this.registerPrefixDispatcher(client);
         this.registerInteractionDispatcher(client);
 
@@ -510,6 +551,7 @@ NaN
 
         registerInteractionHandler(client, 'command-registry', async (interaction) => {
             if (!interaction) return;
+            installStarryInteractionPayloadNormalizer(interaction);
 
             // 🛡️ Interaction Deduplication Guard (Ultra-Fast 0ms In-Memory Guard)
             if (executedInteractionIds.has(interaction.id)) return;
@@ -891,9 +933,10 @@ NaN
                 // Mention Greeting Card Quick Actions
                 if (customId === 'mention_help_btn') {
                     const prefix = interaction.guild ? await getGuildPrefix(interaction.guild.id) : (config.DEFAULT_PREFIX || ',');
+                    const emojis = await ensureModerationEmojis(interaction.guild);
                     return await interaction.reply({
-                        embeds: [buildCategoryEmbed('home', prefix)],
-                        components: createHelpComponents(),
+                        embeds: [buildCategoryEmbed('home', prefix, emojis)],
+                        components: createHelpComponents(emojis),
                         flags: EPHEMERAL_FLAG
                     }).catch(() => {});
                 }
@@ -916,9 +959,10 @@ NaN
                     }
 
                     const prefix = config.DEFAULT_PREFIX || ',';
+                    const emojis = await ensureModerationEmojis(interaction.guild);
                     return await interaction.update({
-                        embeds: [buildCategoryEmbed(targetCat, prefix)],
-                        components: createHelpComponents()
+                        embeds: [buildCategoryEmbed(targetCat, prefix, emojis)],
+                        components: createHelpComponents(emojis)
                     }).catch(() => {});
                 }
 

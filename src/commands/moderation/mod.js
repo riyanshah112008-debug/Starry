@@ -16,6 +16,17 @@ const BOT_OWNERS = ['1465049039153135639', '1257676837249617971'];
 
 const { hasIcon, iconAttachment } = require('../../utils/embedIcons');
 const { ensureModerationEmojis, formatEmojiLabel } = require('../../utils/moderationEmojis');
+const { stripUnicodeEmoji } = require('../../utils/starryEmbedEmojis');
+
+function sanitizeModerationEmbed(embed) {
+    const data = embed.data;
+    if (data.author?.name) data.author.name = stripUnicodeEmoji(data.author.name);
+    if (data.footer?.text) data.footer.text = stripUnicodeEmoji(data.footer.text);
+    if (Array.isArray(data.fields)) data.fields = data.fields.map(field => ({ ...field, name: stripUnicodeEmoji(field.name), value: stripUnicodeEmoji(field.value) }));
+    if (data.title) data.title = stripUnicodeEmoji(data.title);
+    if (data.description) data.description = stripUnicodeEmoji(data.description);
+    return embed;
+}
 
 const safeIcon = (url) => (url ? String(url) : undefined);
 
@@ -52,7 +63,7 @@ function applyEmbedIcon(embed, iconName) {
         }
     } catch (_) {}
     embed.iconFiles = [];
-    return embed;
+    return sanitizeModerationEmbed(embed);
 }
 
 // Extracts human moderator if action was performed via automated bot
@@ -150,7 +161,7 @@ function buildStarryLogEmbed({ title, color, target, moderator, reason, duration
     // Use the server's custom emoji ID in the author line. No PNG attachment
     // is sent, preventing a large standalone gavel image below the embed.
     embed.iconFiles = [];
-    return embed;
+    return sanitizeModerationEmbed(embed);
 }
 
 // ==========================================
@@ -209,7 +220,7 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
     embed.iconFiles = [];
-    return embed;
+    return sanitizeModerationEmbed(embed);
 }
 
 function buildWickConfirmComponents(caseId, action) {
@@ -268,7 +279,7 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, dur
     // Keep the outcome card compact; embed colour communicates
     // whether the action succeeded, was cancelled, or expired.
     embed.iconFiles = [];
-    return embed;
+    return sanitizeModerationEmbed(embed);
 }
 
 // Fully synchronous: every spawned promise carries its own .catch, so no
@@ -748,7 +759,7 @@ module.exports = {
                         new ButtonBuilder().setCustomId(`mp_ban_${targetUser.id}`).setLabel('Ban').setStyle(ButtonStyle.Danger)
                     );
 
-                    return interaction.editReply({ embeds: [embed], components: [row] });
+                    return interaction.editReply({ embeds: [sanitizeModerationEmbed(embed)], components: [row] });
                 }
 
                 case 'lockdown': {
