@@ -8,6 +8,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('disc
 const config = require('../../config');
 const RemovedRoleLog = require('../../models/RemovedRoleLog');
 const { recordAuditEvent } = require('../../utils/auditTrail');
+const { parseDiscordUserId } = require('../../utils/moderationTarget');
 
 const SNOWFLAKE_PATTERN = /\b\d{17,20}\b/;
 
@@ -23,12 +24,11 @@ async function resolveTargetId(ctx, sub) {
         return ctx.options.getUser('target')?.id || null;
     }
     // Prefix mode: skip the subcommand keyword if present, then take the first mention/ID.
-    let start = sub === 'restore' || (ctx.args[0] || '').toLowerCase() === 'history' ? 1 : 0;
-    // If the user typed ",restore-roles history @user", args[0] was 'history'.
-    if ((ctx.args[0] || '').toLowerCase() === 'history') start = 1;
+    const first = (ctx.args[0] || '').toLowerCase();
+    const start = first === 'restore' || first === 'history' ? 1 : 0;
     for (let i = start; i < ctx.args.length; i++) {
-        const match = String(ctx.args[i] || '').match(SNOWFLAKE_PATTERN);
-        if (match) return match[0];
+        const id = parseDiscordUserId(String(ctx.args[i] || ''));
+        if (id) return id;
     }
     const mentioned = ctx.message?.mentions?.members?.first() || ctx.message?.mentions?.users?.first();
     return mentioned?.id || null;
@@ -175,3 +175,6 @@ module.exports = {
         return ctx.reply({ embeds: [embed] });
     }
 };
+
+module.exports.resolveTargetId = resolveTargetId;
+module.exports.resolveSubcommand = resolveSubcommand;

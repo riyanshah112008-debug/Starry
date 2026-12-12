@@ -65,6 +65,8 @@ const suites = [
   ['Frontend DOM policy', '--test', 'tests/frontendDomPolicy.test.js'],
   ['Pages entry proxy policy', '--test', 'tests/pagesProxy.test.js'],
   ['Server-only moderation emoji IDs', '--test', 'tests/moderationEmojis.test.js'],
+  ['Global Starry embed and component emoji policy', '--test', 'tests/starryDiscordUi.test.js'],
+  ['Prefix moderation mention and user ID resolution', '--test', 'tests/moderationTarget.test.js'],
   ['Starry feature embed emojis', '--test', 'tests/starryEmbedEmojis.test.js'],
   ['Prefix moderation confirmations', '--test', 'tests/prefixModConfirm.test.js'],
   ['Wick moderation confirmations', '--test', 'tests/moderationConfirm.test.js'],

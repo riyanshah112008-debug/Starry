@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
 const { computeRemovedRoles } = require('../src/modules/roleRestoreTracker');
+const { resolveTargetId, resolveSubcommand } = require('../src/commands/moderation/restore-roles');
 
 function roleCacheLike(entries, guildId) {
     const cache = new Map(entries.map(role => [role.id, role]));
@@ -78,4 +79,38 @@ test('RemovedRoleLog model is registered with the expected fields', async () => 
         assert.ok(paths[key], `schema must define ${key}`);
     }
     assert.equal(typeof RemovedRoleLog.logRemoval, 'function');
+});
+
+
+test('restore-roles resolves direct prefix mentions and raw IDs without a subcommand', async () => {
+    const rawId = '123456789012345678';
+    const mentionedUser = { id: rawId };
+    const makeContext = args => ({
+        isSlash: false,
+        args,
+        message: { mentions: { members: { first: () => null }, users: { first: () => mentionedUser } } }
+    });
+
+    const mentionContext = makeContext(['<@123456789012345678>', 'reason']);
+    assert.equal(resolveSubcommand(mentionContext), 'restore');
+    assert.equal(await resolveTargetId(mentionContext, 'restore'), rawId);
+
+    const idContext = makeContext(['123456789012345678', 'reason']);
+    assert.equal(await resolveTargetId(idContext, 'restore'), rawId);
+});
+
+test('restore-roles skips only an explicit restore/history prefix subcommand', async () => {
+    const id = '234567890123456789';
+    const mention = { id };
+    const ctx = {
+        isSlash: false,
+        args: ['history', '<@234567890123456789>'],
+        message: { mentions: { members: { first: () => null }, users: { first: () => mention } } }
+    };
+    assert.equal(resolveSubcommand(ctx), 'history');
+    assert.equal(await resolveTargetId(ctx, 'history'), id);
+
+    ctx.args = ['restore', '234567890123456789'];
+    assert.equal(resolveSubcommand(ctx), 'restore');
+    assert.equal(await resolveTargetId(ctx, 'restore'), id);
 });

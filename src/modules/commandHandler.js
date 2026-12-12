@@ -26,6 +26,7 @@ const User = require('../models/User');
 const { buildBirthdayFilter } = require('../utils/discordSnowflake');
 const { registerInteractionHandler } = require('../utils/interactionHandler');
 const { isExecutableCommand } = require('../utils/prefixCommandGuard');
+const { installStarryDiscordUi } = require('../utils/starryDiscordUi');
 
 // Guild Prefix In-Memory Cache
 const guildPrefixCache = new Map();
@@ -302,6 +303,7 @@ class CommandRegistry {
 
     registerPrefixDispatcher(client) {
         if (!client || client._starryPrefixDispatcherAttached) return;
+        installStarryDiscordUi(client);
         client._starryPrefixDispatcherAttached = true;
 
         client.on(Events.MessageCreate, async (message) => {

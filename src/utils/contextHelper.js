@@ -173,6 +173,7 @@ class CommandContext {
             } catch (e) {}
         }
 
+
         if (this.isSlash) {
             if (this.source.deferred || this.source.replied) {
                 this.replyMessage = await this.source.editReply(payload).catch(() => null);
