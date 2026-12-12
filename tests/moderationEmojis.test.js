@@ -9,10 +9,11 @@ const {
 } = require('../src/utils/moderationEmojis');
 
 (async () => {
-    const entries = EMOJI_SPECS.map((spec, index) => [
-        String(100000000000000000 + index),
-        { id: String(100000000000000000 + index), name: spec.name }
-    ]);
+    const fakeEmojiId = index => `1000000000000000${String(index).padStart(2, '0')}`;
+    const entries = EMOJI_SPECS.map((spec, index) => {
+        const id = fakeEmojiId(index);
+        return [id, { id, name: spec.name }];
+    });
     let createCalls = 0;
     let fetchCalls = 0;
     const guild = {
@@ -33,9 +34,9 @@ const {
     const emojis = await ensureModerationEmojis(guild);
     assert.equal(fetchCalls, 1);
     assert.equal(createCalls, 0);
-    assert.equal(emojis.user, '<:starry_user_info:100000000000000041>');
-    assert.equal(emojis.moderator, '<:starry_security:100000000000000042>');
-    assert.equal(emojis.reason, '<:starry_edit:100000000000000043>');
+    assert.equal(emojis.user, '<:starry_user_info:100000000000000033>');
+    assert.equal(emojis.moderator, '<:starry_security:100000000000000017>');
+    assert.equal(emojis.reason, '<:starry_edit:100000000000000015>');
     assert.equal(emojiToken(emojis, 'ban'), '<:starry_ban:100000000000000000>');
     assert.equal(formatEmojiLabel(emojis, 'user', 'User'), '<:starry_user_info:100000000000000041> User');
     assert.equal(EMOJI_SPECS.filter(spec => spec.name.startsWith('starry_')).length, 40);
