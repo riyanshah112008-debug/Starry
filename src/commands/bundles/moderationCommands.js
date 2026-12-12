@@ -25,6 +25,7 @@ const {
     collectConfirmVerdict
 } = require('../../utils/prefixModConfirm');
 const { ensureModerationEmojis } = require('../../utils/moderationEmojis');
+const { decorateStarryEmbed, starryButtonEmoji } = require('../../utils/starryEmbedEmojis');
 
 // Helper to parse duration string like 10m, 1h, 1d to ms
 function parseDuration(str) {
@@ -60,6 +61,14 @@ function checkHierarchy(executorMember, targetMember, guild) {
 }
 
 // Extract target user / member from args or mentions
+function parseTargetUserId(value) {
+    if (typeof value !== 'string') return null;
+    const input = value.trim();
+    const mention = /^<@!?(\\d{17,20})>$/.exec(input);
+    if (mention) return mention[1];
+    return /^\\d{17,20}$/.test(input) ? input : null;
+}
+
 async function resolveTarget(ctx, argIndex = 0) {
     if (ctx.isSlash) {
         const u = ctx.interaction.options.getUser('target') || ctx.interaction.options.getUser('user');
@@ -73,7 +82,7 @@ async function resolveTarget(ctx, argIndex = 0) {
         const m = await ctx.guild.members.fetch(u.id).catch(() => null);
         return { user: u, member: m };
     }
-    const rawId = ctx.args[argIndex]?.replace(/[^0-9]/g, '');
+    const rawId = parseTargetUserId(ctx.args[argIndex]);
     if (rawId) {
         const u = await ctx.client.users.fetch(rawId).catch(() => null);
         const m = await ctx.guild.members.fetch(rawId).catch(() => null);
@@ -156,8 +165,9 @@ const commands = [
             if (!ctx.member.permissions.has(PermissionFlagsBits.BanMembers) && !config.BOT_OWNERS.includes(ctx.user.id)) {
                 return ctx.reply('❌ You need **Ban Members** permission to use this command.');
             }
-            const userId = ctx.args[0]?.replace(/[^0-9]/g, '');
-            if (!userId) return ctx.reply('❌ Provide the User ID to unban: `,unban 123456789012345678`');
+            const mentionedUser = ctx.message?.mentions?.users?.first?.() || null;
+            const userId = mentionedUser?.id || parseTargetUserId(ctx.args[0]);
+            if (!userId) return ctx.reply('Provide a mentioned user or valid User ID to unban: `,unban @user` or `,unban 123456789012345678`.');
 
             const reason = ctx.args.slice(1).join(' ') || 'No reason provided';
             const targetUser = await ctx.client.users.fetch(userId).catch(() => null);
@@ -897,9 +907,10 @@ const commands = [
             const { user: targetUser, member: targetMember } = await resolveTarget(ctx, 0);
             if (!targetUser) return ctx.reply('❌ Specify a user: `,modpanel @user`');
 
+            const emojis = await ensureModerationEmojis(ctx.guild);
             const embed = new EmbedBuilder()
                 .setColor(config.EMBED_COLORS.PRIMARY)
-                .setTitle(`🛡️ Moderation Dashboard: ${targetUser.tag}`)
+                .setTitle(`Moderation Dashboard: ${targetUser.tag}`)
                 .setThumbnail(targetUser.displayAvatarURL({ dynamic: true }))
                 .addFields(
                     { name: 'User ID', value: `\`${targetUser.id}\``, inline: true },
@@ -910,11 +921,18 @@ const commands = [
                 .setFooter({ text: 'Starry Moderation Panel • Prefix: ,' })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'mod-action');
+            const makeButton = (id, label, style, key) => {
+                const button = new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
+                const emoji = starryButtonEmoji(emojis, key);
+                if (emoji) button.setEmoji(emoji);
+                return button;
+            };
             const row = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setCustomId(`mp_warn_${targetUser.id}`).setLabel('Warn').setStyle(ButtonStyle.Secondary).setEmoji('⚠️'),
-                new ButtonBuilder().setCustomId(`mp_timeout_${targetUser.id}`).setLabel('Timeout (10m)').setStyle(ButtonStyle.Primary).setEmoji('🔇'),
-                new ButtonBuilder().setCustomId(`mp_kick_${targetUser.id}`).setLabel('Kick').setStyle(ButtonStyle.Danger).setEmoji('🚪'),
-                new ButtonBuilder().setCustomId(`mp_ban_${targetUser.id}`).setLabel('Ban').setStyle(ButtonStyle.Danger).setEmoji('🔨')
+                makeButton(`mp_warn_${targetUser.id}`, 'Warn', ButtonStyle.Secondary, 'warn-user'),
+                makeButton(`mp_timeout_${targetUser.id}`, 'Timeout (10m)', ButtonStyle.Primary, 'timeout'),
+                makeButton(`mp_kick_${targetUser.id}`, 'Kick', ButtonStyle.Danger, 'kick'),
+                makeButton(`mp_ban_${targetUser.id}`, 'Ban', ButtonStyle.Danger, 'ban')
             );
 
             return ctx.reply({ embeds: [embed], components: [row] });
@@ -1274,15 +1292,8 @@ const commands = [
         description: 'View moderation cases, punishment breakdown, 10-tier rank, and auto-assigned staff roles.',
         usage: ',modstats [@moderator / UserID]',
         async execute(ctx) {
-            let targetUser = ctx.user;
-            if (ctx.message?.mentions?.users?.size > 0) {
-                targetUser = ctx.message.mentions.users.first();
-            } else if (ctx.args[0]) {
-                const cleanId = ctx.args[0].replace(/[^0-9]/g, '');
-                if (cleanId) {
-                    targetUser = await ctx.client.users.fetch(cleanId).catch(() => ctx.user);
-                }
-            }
+            const resolved = await resolveTarget(ctx, 0);
+            const targetUser = resolved.user || ctx.user;
 
             const targetMember = await ctx.guild.members.fetch(targetUser.id).catch(() => null);
             const cases = await ModCase.find({ guildId: ctx.guild.id, moderatorId: targetUser.id }).sort({ createdAt: -1 });
@@ -1453,15 +1464,8 @@ const commands = [
         async execute(ctx) {
             const query = { guildId: ctx.guild.id };
 
-            if (ctx.message?.mentions?.users?.size > 0) {
-                const target = ctx.message.mentions.users.first();
-                query.$or = [{ moderatorId: target.id }, { targetId: target.id }];
-            } else if (ctx.args[0]) {
-                const cleanId = ctx.args[0].replace(/[^0-9]/g, '');
-                if (cleanId) {
-                    query.$or = [{ moderatorId: cleanId }, { targetId: cleanId }];
-                }
-            }
+            const resolved = await resolveTarget(ctx, 0);
+            if (resolved.user) query.$or = [{ moderatorId: resolved.user.id }, { targetId: resolved.user.id }];
 
             const cases = await ModCase.find(query).sort({ createdAt: -1 }).limit(10);
             if (!cases || cases.length === 0) {
