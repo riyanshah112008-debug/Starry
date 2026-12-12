@@ -32,7 +32,7 @@ function emojiToken(emojis, key) {
 
 function formatEmojiLabel(emojis, key, label, fallback = '') {
     const token = emojiToken(emojis, key) || fallback;
-    return token ? \`\${token} \${label}\` : label;
+    return token ? `${token} ${label}` : label;
 }
 
 async function ensureModerationEmojis(guild, options = {}) {
@@ -77,12 +77,12 @@ async function ensureModerationEmojis(guild, options = {}) {
                     }
                 } catch (error) {
                     const code = error && error.code ? String(error.code) : (error && error.name) || 'unknown';
-                    console.warn(\`[Starry Moderation Emojis] Could not provision \${spec.name}: \${code}\`);
+                    console.warn(`[Starry Moderation Emojis] Could not provision ${spec.name}: ${code}`);
                 }
             }
 
             if (emoji && emoji.id && emoji.name) {
-                emojiMap[spec.key] = \`<:\${emoji.name}:\${emoji.id}>\`;
+                emojiMap[spec.key] = `<:${emoji.name}:${emoji.id}>`;
             }
         }
 
