@@ -47,7 +47,7 @@ async function decorateStarryEmbed(embed, guild, key = null) {
 
     if (!guild) return embed;
     const emojis = await ensureModerationEmojis(guild);
-    const token = emojiToken(emojis, key);
+    const token = emojiToken(emojis, key || inferStarryEmojiKey(embed));
     if (token && typeof data.title === 'string' && data.title.trim() && !data.title.startsWith(token)) {
         const title = `${token} ${data.title}`.slice(0, 256);
         if (typeof embed.setTitle === 'function') embed.setTitle(title);
