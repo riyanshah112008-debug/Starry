@@ -31,14 +31,14 @@ function findEndOfCentralDirectory(zip) {
 }
 
 function crc32(buffer) {
-    let crc = 0xffffffff;
+    let crc = 4294967295;
     for (const byte of buffer) {
         crc ^= byte;
         for (let bit = 0; bit < 8; bit += 1) {
             crc = (crc >>> 1) ^ ((crc & 1) ? 3988292384 : 0);
         }
     }
-    return (crc ^ 0xffffffff) >>> 0;
+    return (crc ^ 4294967295) >>> 0;
 }
 
 function decodeZipEntry(zip, entry, centralOffset) {
