@@ -641,8 +641,8 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Member Banned',
-            emoji: '🔨',
-            color: '#ED4245',
+            emoji: '',
+            color: '#F59A45',
             target: ban.user,
             moderator: executor,
             reason: ban.reason || 'No reason provided.',
