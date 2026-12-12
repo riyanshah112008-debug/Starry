@@ -8,16 +8,28 @@ function parseDiscordUserId(value) {
     return /^\d{17,20}$/.test(input) ? input : null;
 }
 
-function getMentionedUser(ctx) {
+function getMentionedUser(ctx, preferredId = null) {
     const users = ctx && ctx.message && ctx.message.mentions && ctx.message.mentions.users;
+    if (!users) return null;
+    if (preferredId && typeof users.get === 'function') {
+        const preferred = users.get(preferredId);
+        if (preferred) return preferred;
+    }
+    if (preferredId && typeof users.find === 'function') {
+        const preferred = users.find(user => String(user.id) === String(preferredId));
+        if (preferred) return preferred;
+    }
     return users && typeof users.first === 'function' ? users.first() || null : null;
 }
 
 function getTargetUserId(ctx, argIndex = 0) {
-    const mentioned = getMentionedUser(ctx);
-    if (mentioned && /^\d{17,20}$/.test(String(mentioned.id || ''))) return String(mentioned.id);
     const args = ctx && Array.isArray(ctx.args) ? ctx.args : [];
-    return parseDiscordUserId(args[argIndex]);
+    const explicitId = parseDiscordUserId(args[argIndex]);
+    if (explicitId) return explicitId;
+    const mentioned = getMentionedUser(ctx);
+    return mentioned && /^\\d{17,20}$/.test(String(mentioned.id || ''))
+        ? String(mentioned.id)
+        : null;
 }
 
 async function resolveModerationTarget(ctx, argIndex = 0) {
@@ -29,16 +41,14 @@ async function resolveModerationTarget(ctx, argIndex = 0) {
         }
     }
 
-    const mentioned = getMentionedUser(ctx);
-    const id = mentioned && /^\d{17,20}$/.test(String(mentioned.id || ''))
-        ? String(mentioned.id)
-        : getTargetUserId(ctx, argIndex);
+    const id = getTargetUserId(ctx, argIndex);
     if (!id || !ctx || !ctx.client || !ctx.guild) return { user: null, member: null, id: null };
 
+    const mentioned = getMentionedUser(ctx, id);
     const user = mentioned && String(mentioned.id) === id
         ? mentioned
-        : await ctx.client.users.fetch(id).catch(() => null);
-    const member = await ctx.guild.members.fetch(id).catch(() => null);
+        : (ctx.client.users.cache?.get?.(id) || await ctx.client.users.fetch(id).catch(() => null));
+    const member = ctx.guild.members.cache?.get?.(id) || await ctx.guild.members.fetch(id).catch(() => null);
     return { user, member, id };
 }
 
