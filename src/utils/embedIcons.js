@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const { ICON_NAMES } = require('../../assets/icons');
+const { loadCustomEmojiPngs } = require('./starryEmojiPack');
 
 const DEFAULT_SIZE = 128;
 const SIZES = Object.freeze([64, 128]);
@@ -24,6 +25,13 @@ const pngCache = new Map();
 const svgCache = new Map();
 
 const iconRoot = path.join(__dirname, '..', '..', 'assets', 'icons');
+const customEmojiPackPath = path.join(iconRoot, 'custom-png', 'starry_emojis_ultra.zip');
+let customPngCache = new Map();
+try {
+    customPngCache = loadCustomEmojiPngs(fs.readFileSync(customEmojiPackPath));
+} catch (error) {
+    console.warn(`[Starry Icons] Custom PNG pack unavailable; using legacy SVG icons: ${error?.message || error}`);
+}
 
 const ICON_FILES = Object.freeze({
     ban: Object.freeze({
@@ -214,6 +222,7 @@ function assertKnownIcon(name) {
 }
 
 function loadPng(name, size) {
+    if (size === 128 && customPngCache.has(name)) return customPngCache.get(name);
     if (size !== 64 && size !== 128) {
         throw new Error(`Unsupported Starry icon size "${size}". Supported sizes: 64, 128.`);
     }
@@ -236,7 +245,7 @@ function iconAttachment(name, options = {}) {
 
 function hasIcon(name) {
     if (!ICON_NAMES.includes(name)) return false;
-    return Boolean(loadPng(name, DEFAULT_SIZE) || loadSvg(name));
+    return Boolean(customPngCache.has(name) || loadPng(name, DEFAULT_SIZE) || loadSvg(name));
 }
 
 module.exports = { ICON_NAMES, SIZES, iconAttachment, hasIcon };

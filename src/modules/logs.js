@@ -30,6 +30,30 @@ const setLogsCommand = new SlashCommandBuilder()
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator);
 
 const safeIcon = (url) => (url ? String(url) : undefined);
+const { hasIcon, iconAttachment } = require('../utils/embedIcons');
+
+const LOG_ICON_BY_TITLE = Object.freeze({
+    "Member Joined": "manage-user",
+    "Member Left": "manage-user",
+    "Member Granted Role(s)": "manage-roles",
+    "Member Removed Role(s)": "manage-roles",
+    "Member Nickname Changed": "edit",
+    "Member Timed Out": "timeout",
+    "Joined Voice Channel": "music",
+    "Left Voice Channel": "music",
+    "Moved Voice Channel": "music",
+    "Member Warned": "warn",
+    "Message Deleted": "delete",
+    "Message Edited": "edit",
+    "Bulk Messages Purged": "delete",
+    "Invite Code Created": "link",
+    "Invite Revoked / Expired": "delete",
+    "Channel Created": "manage-server",
+    "Channel Deleted": "delete",
+    "Member Banned": "ban",
+    "Member Unbanned": "unban"
+});
+
 
 function parseModeratorDisplay(moderator, reason, guild) {
     if (!moderator) return '`Audit Log / Discord UI`';
@@ -74,12 +98,22 @@ function formatStarryLogEmbed({ title, emoji, color, target, moderator, reason, 
     const targetAvatar = target?.displayAvatarURL ? target.displayAvatarURL() : guild?.iconURL();
     const guildAvatar = guild?.iconURL();
 
+    const iconName = LOG_ICON_BY_TITLE[title] || (String(title).startsWith('Staff Voice State:') ? 'music' : 'logs');
+    let iconFile = null;
+    try {
+        if (hasIcon(iconName)) iconFile = iconAttachment(iconName);
+    } catch (_) {
+        // Keep the guild/member avatar fallback if the pack is not installed.
+    }
+
     const embed = new EmbedBuilder()
         .setColor(color || '#ED4245')
-        .setAuthor({ 
-            name: `${emoji ? emoji + ' ' : ''}${title}`, 
-            iconURL: safeIcon(targetAvatar)
+        .setAuthor({
+            name: `${emoji ? emoji + ' ' : ''}${title}`,
+            iconURL: iconFile ? `attachment://${iconFile.name}` : safeIcon(targetAvatar)
         });
+    if (targetAvatar) embed.setThumbnail(safeIcon(targetAvatar));
+    embed.iconFiles = iconFile ? [iconFile] : [];
 
     if (target) {
         const targetTag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
@@ -170,7 +204,7 @@ module.exports = (client) => {
             .setDescription(`Fallback audit logs will now be saved and sent to ${channel}.`)
             .setFooter({ text: 'Starry MongoDB Logger' });
 
-        return interaction.editReply({ embeds: [embed] });
+        return interaction.editReply({ embeds: [embed], files: embed.iconFiles });
     }
 
     registerInteractionHandler(client, 'logs:1', async (interaction) => {
@@ -195,7 +229,7 @@ module.exports = (client) => {
             guild: member.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
     });
 
     client.on(Events.GuildMemberRemove, async (member) => {
@@ -213,7 +247,7 @@ module.exports = (client) => {
             guild: member.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
     });
 
     client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
@@ -237,7 +271,7 @@ module.exports = (client) => {
                     extraFields: [{ name: '➕ Added Role(s)', value: addedRoles.map(r => r.toString()).join(', '), inline: false }],
                     guild: newMember.guild
                 });
-                return roleChannel.send({ embeds: [embed] }).catch(() => {});
+                return roleChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
             } else {
                 const embed = formatStarryLogEmbed({
                     title: 'Member Removed Role(s)',
@@ -247,7 +281,7 @@ module.exports = (client) => {
                     extraFields: [{ name: '➖ Removed Role(s)', value: removedRoles.map(r => r.toString()).join(', '), inline: false }],
                     guild: newMember.guild
                 });
-                return roleChannel.send({ embeds: [embed] }).catch(() => {});
+                return roleChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
             }
         }
 
@@ -264,7 +298,7 @@ module.exports = (client) => {
                 guild: newMember.guild
             });
 
-            return logChannel.send({ embeds: [embed] }).catch(() => {});
+            return logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
         }
 
         if (!oldMember.isCommunicationDisabled() && newMember.isCommunicationDisabled()) {
@@ -293,7 +327,7 @@ module.exports = (client) => {
                 guild: newMember.guild
             });
 
-            return modChannel.send({ embeds: [embed] }).catch(() => {});
+            return modChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
         }
     });
 
@@ -314,7 +348,7 @@ module.exports = (client) => {
                 guild
             });
 
-            return logChannel.send({ embeds: [embed] }).catch(() => {});
+            return logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
         }
 
         if (oldState.channelId && !newState.channelId) {
@@ -327,7 +361,7 @@ module.exports = (client) => {
                 guild
             });
 
-            return logChannel.send({ embeds: [embed] }).catch(() => {});
+            return logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
         }
 
         if (oldState.channelId && newState.channelId && oldState.channelId !== newState.channelId) {
@@ -343,7 +377,7 @@ module.exports = (client) => {
                 guild
             });
 
-            return logChannel.send({ embeds: [embed] }).catch(() => {});
+            return logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
         }
 
         if (oldState.serverMute !== newState.serverMute || oldState.serverDeaf !== newState.serverDeaf) {
@@ -357,7 +391,7 @@ module.exports = (client) => {
                 guild
             });
 
-            return logChannel.send({ embeds: [embed] }).catch(() => {});
+            return logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
         }
     });
                                             // ==========================================
@@ -425,7 +459,7 @@ module.exports = (client) => {
             guild: message.guild
         });
 
-        await modChannel.send({ embeds: [embed] }).catch(() => {});
+        await modChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
     });
 
     client.on(Events.MessageDelete, async (message) => {
@@ -448,7 +482,7 @@ module.exports = (client) => {
             guild: message.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
     });
 
     client.on(Events.MessageUpdate, async (oldMessage, newMessage) => {
@@ -476,7 +510,7 @@ module.exports = (client) => {
             guild: newMessage.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
     });
 
     client.on(Events.MessageDeleteBulk, async (messages, channel) => {
@@ -546,7 +580,7 @@ module.exports = (client) => {
 
         await logChannel.send({ 
             embeds: [purgeEmbed], 
-            files: [transcriptFile] 
+            files: [transcriptFile, ...(purgeEmbed.iconFiles || [])] 
         }).catch(console.error);
     });
 
@@ -566,7 +600,7 @@ module.exports = (client) => {
             guild: invite.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
     });
 
     client.on(Events.InviteDelete, async (invite) => {
@@ -582,7 +616,7 @@ module.exports = (client) => {
             guild: invite.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
     });
 
     client.on(Events.ChannelCreate, async (channel) => {
@@ -602,7 +636,7 @@ module.exports = (client) => {
             guild: channel.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
     });
 
     client.on(Events.ChannelDelete, async (channel) => {
@@ -622,7 +656,7 @@ module.exports = (client) => {
             guild: channel.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
     });
 
     client.on(Events.GuildBanAdd, async (ban) => {
@@ -649,7 +683,7 @@ module.exports = (client) => {
             guild: ban.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
     });
 
     client.on(Events.GuildBanRemove, async (ban) => {
@@ -676,7 +710,7 @@ module.exports = (client) => {
             guild: ban.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles }).catch(() => {});
     });
 
 };

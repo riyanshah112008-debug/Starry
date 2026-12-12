@@ -3,6 +3,7 @@
 const { spawnSync } = require('node:child_process');
 
 const suites = [
+  ['Starry emoji pack loader', '--test', 'tests/starryEmojiPack.test.js'],
   ['Media-safe anti-abuse policy', '--test', 'tests/antiAbuseMedia.test.js'],
   ['Persistent component collector policy', '--test', 'tests/persistentComponentPolicy.test.js'],
   ['Global interaction guard', '--test', 'tests/interactionHandler.test.js'],
