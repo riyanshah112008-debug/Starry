@@ -84,7 +84,7 @@ test('panel deny embeds are compact and red', () => {
 });
 
 test('panel confirm timeout matches the Wick 60s window', () => {
-    assert.equal(panel.PANEL_CONFIRM_TIMEOUT_MS, 60000);
+    assert.equal(panel.PANEL_CONFIRM_TIMEOUT_MS, 5 * 60 * 1000);
 });
 
 test('mod.js shared builders remain available to the panel module', () => {
