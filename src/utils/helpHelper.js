@@ -168,7 +168,7 @@ function buildCategoryEmbed(catId, customPrefix, emojis = null) {
 
     }
     const stripUnicodeEmoji = value => typeof value === 'string'
-        ? value.replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/\s{2,}/g, ' ').trim()
+        ? value.replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D\u20E3\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/\s{2,}/g, ' ').trim()
         : value;
     const iconKeys = { music: 'music', mod: 'mod-action', booster: 'gift', util: 'help', social: 'magic', eco: 'gift', game: 'magic', sys: 'features', home: 'help' };
     const token = emojiToken(emojis, iconKeys[catId] || 'help');
