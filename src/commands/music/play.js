@@ -7,6 +7,7 @@ const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, MessageFlags, Ac
 const { StarryAudioEngine } = require('../../utils/nativeAudioEngine');
 const { applyPremiumVoiceBitrate } = require('../../utils/musicManager');
 const config = require('../../config');
+const { decorateStarryEmbed } = require('../../utils/starryEmbedEmojis');
 
 const MUSIC_BASE_URL = (process.env.PUBLIC_URL || process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 10000}`).replace(/\/+$/, '');
 const MUSIC_DASHBOARD_URL = `${MUSIC_BASE_URL}/music.html`;
@@ -151,7 +152,11 @@ module.exports = {
               )
               .setFooter({ text: `Requested by ${interaction.user.tag} • Prefix: ,`, iconURL: interaction.user.displayAvatarURL() })
               .setTimestamp();
-            return replyFunc.call(interaction, { embeds: [embed], components: dashboardLink() });
+            await decorateStarryEmbed(embed, interaction.guild, 'music');
+            await decorateStarryEmbed(embed, interaction.guild, 'music');
+              await decorateStarryEmbed(embed, interaction.guild, 'music');
+        await decorateStarryEmbed(embed, interaction.guild, 'music');
+          return replyFunc.call(interaction, { embeds: [embed], components: dashboardLink() });
           } else {
             const track = res.tracks[0];
             if (!player.playing && !player.paused && !player.queue.current) {
