@@ -35,7 +35,7 @@ test('confirmation embed mirrors the Wick layout', () => {
     assert.equal(embed.author.name, 'Member Ban Confirmation');
     assert.equal(embed.color, 0xF28C28);
     assert.equal(embed.thumbnail, undefined, 'confirmation should not display a large action image');
-    assert.equal(embed.color, undefined, 'pending confirmation must not show an embed accent strip');
+    assert.equal(embed.color, 0xF28C28, 'pending confirmation uses the Starry orange accent');
     const names = embed.fields.map(f => f.name);
     assert.ok(names.includes('👤 User'));
     assert.ok(names.includes('🛡️ Moderator'));
