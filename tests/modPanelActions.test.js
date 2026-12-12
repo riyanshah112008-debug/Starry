@@ -73,7 +73,7 @@ test('panel confirmation embed carries the Wick layout for panel requests', () =
         caseId: 54321
     }).toJSON();
     assert.equal(embed.author.name, 'Member Ban Confirmation');
-    assert.ok(embed.fields.some(f => f.name === 'Reason'));
+    assert.ok(embed.fields.some(f => f.name === '📝 Reason'));
     assert.equal(embed.footer.text, 'Starry Moderation Engine • Case #54321');
 });
 
