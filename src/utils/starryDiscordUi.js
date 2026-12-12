@@ -16,6 +16,8 @@ function getData(value) { return value && (value.data || value); }
 function inferStarryEmojiKey(value, fallback = 'features') {
     const text = String(value || '').toLowerCase();
     const rules = [
+        // Help hub titles must outrank categories named in the hub description.
+        [/\bcommand hub\b|\bhelp menu\b|\bcommand category\b|\boverview\b/, 'help'],
         // Action-specific icons must outrank broad server/channel wording.
         [/\bunban(?:ned)?\b/, 'unban'],
         [/\bban(?:ned)?\b|\bsoftban\b|\btempban\b/, 'ban'],
