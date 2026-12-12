@@ -1,5 +1,6 @@
 'use strict';
 const mongoose = require('mongoose');
+const { decorateStarryEmbed } = require('../utils/starryEmbedEmojis');
 const {
  ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder,
  MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder,
@@ -296,8 +297,9 @@ async function handleSetup(interaction, client) {
 
  let panel;
  try {
+  const panelEmbed = await decorateStarryEmbed(buildPanelEmbed(), guild, 'confession');
   panel = await publicChannel.send({
-   embeds: [buildPanelEmbed()],
+   embeds: [panelEmbed],
    components: buildPanelComponents(),
    allowedMentions: { parse: [] }
   });
@@ -332,7 +334,8 @@ async function handleSubmission(interaction) {
  const topic = interaction.fields.getTextInputValue('topic').trim();
  if (body.length < 3 || body.length > MAX_BODY) return replyPrivate(interaction, 'Your confession must contain between 3 and 1,000 characters.');
  const number = await nextNumber(guild.id);
- await channel.send({ embeds: [buildConfessionEmbed(number, topic, body)], components: buildConfessionComponents(), allowedMentions: { parse: [] } });
+ const confessionEmbed = await decorateStarryEmbed(buildConfessionEmbed(number, topic, body), guild, 'confession');
+ await channel.send({ embeds: [confessionEmbed], components: buildConfessionComponents(), allowedMentions: { parse: [] } });
  return replyPrivate(interaction, 'Your confession **#' + String(number).padStart(4, '0') + '** has been published anonymously in ' + channel.toString() + '.');
 }
 async function handleReply(interaction, client, messageId) {
@@ -349,7 +352,8 @@ async function handleReply(interaction, client, messageId) {
  const body = interaction.fields.getTextInputValue('body').trim();
  if (body.length < 2 || body.length > MAX_BODY) return replyPrivate(interaction, 'Your reply must contain between 2 and 1,000 characters.');
  const number = Number((source.embeds[0].title.match(/#(\d+)/) || [])[1]);
- await channel.send({ embeds: [buildReplyEmbed(number, body)], components: buildConfessionComponents(), allowedMentions: { parse: [] } });
+ const replyEmbed = await decorateStarryEmbed(buildReplyEmbed(number, body), guild, 'confession');
+ await channel.send({ embeds: [replyEmbed], components: buildConfessionComponents(), allowedMentions: { parse: [] } });
  return replyPrivate(interaction, 'Your anonymous reply has been published.');
 }
 async function handleReport(interaction, client, messageId) {
@@ -393,8 +397,9 @@ async function handleReport(interaction, client, messageId) {
  const reason = interaction.fields.getTextInputValue('reason').trim();
  if (reason.length < 3 || reason.length > MAX_REPORT_REASON) return replyPrivate(interaction, 'Please provide a reason between 3 and 500 characters.');
  const number = Number((message.embeds[0].title.match(/#(\d+)/) || [])[1]);
+ const reportEmbed = await decorateStarryEmbed(buildReportEmbed(number, reason, 'https://discord.com/channels/' + guild.id + '/' + publicChannel.id + '/' + message.id), guild, 'confession');
  const reportPayload = {
-  embeds: [buildReportEmbed(number, reason, 'https://discord.com/channels/' + guild.id + '/' + publicChannel.id + '/' + message.id)],
+  embeds: [reportEmbed],
   components: buildStaffComponents(message.id),
   allowedMentions: { parse: [] }
  };
