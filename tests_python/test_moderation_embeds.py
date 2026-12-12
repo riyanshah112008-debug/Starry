@@ -42,7 +42,7 @@ def test_confirmation_embed_matches_wick_layout() -> None:
         reason="NSFW user",
         case_id=54321,
     )
-    assert payload["author"]["name"] == "\U0001F528 Member Ban Confirmation"
+    assert payload["author"]["name"] == "Member Ban Confirmation"
     assert "color" not in payload
     user_field = field_by_name(payload, "\U0001F464 User")
     assert "<@123456789012345678>" in user_field["value"]
@@ -115,7 +115,7 @@ def test_outcome_embed_save_uses_past_title_green() -> None:
     payload = build_outcome_embed(
         action="ban", verdict="save", target=TARGET, moderator=MODERATOR, case_id=54321
     )
-    assert payload["author"]["name"] == "\U0001F528 Member Banned"
+    assert payload["author"]["name"] == "Member Banned"
     assert payload["color"] == "#2ECC71"
     assert payload["footer"]["text"] == "Starry Moderation Engine \u2022 Case #54321"
 
