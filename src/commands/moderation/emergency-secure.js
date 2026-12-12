@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const { decorateStarryEmbed } = require('../../utils/starryEmbedEmojis');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -19,6 +20,7 @@ module.exports = {
             new ButtonBuilder().setCustomId('secure_cancel').setLabel('CANCEL').setStyle(ButtonStyle.Secondary)
         );
 
+        await decorateStarryEmbed(embed, interaction.guild, 'security');
         const response = await interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
         const filter = i => i.user.id === interaction.user.id;
         
