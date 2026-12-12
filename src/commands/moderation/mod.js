@@ -198,7 +198,7 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
         embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
     }
     if (duration) {
-        embed.addFields({ name: 'Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: '⏱️ Duration', value: `\`${duration}\``, inline: true });
     }
     if (reason) {
         embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
@@ -254,10 +254,10 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
         embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)`, inline: false });
     }
     if (moderator) {
-        embed.addFields({ name: 'Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
     }
     if (reason) {
-        embed.addFields({ name: 'Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
