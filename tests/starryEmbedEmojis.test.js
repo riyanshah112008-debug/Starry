@@ -41,8 +41,8 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
         components: [row]
     }, guild);
     assert.ok(payload.embeds[0].title.startsWith('<:starry_music:123456789012345680>'));
-    assert.ok(!/[\\p{Extended_Pictographic}]/u.test(payload.embeds[0].title));
-    assert.ok(!/[\\p{Extended_Pictographic}]/u.test(payload.embeds[0].description));
+    assert.ok(!/\p{Extended_Pictographic}/u.test(payload.embeds[0].title));
+    assert.ok(!/\p{Extended_Pictographic}/u.test(payload.embeds[0].description));
     assert.equal(payload.components[0].components[0].data.emoji.id, '123456789012345681', 'button receives the matching server custom emoji ID');
     assert.equal(payload.components[0].components[0].data.label, 'Ban');
 
