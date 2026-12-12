@@ -3,6 +3,7 @@ const { registerInteractionHandler } = require('../utils/interactionHandler');
 // 📊 SUPREME LEVELING ENGINE (PART 1 OF 2)
 // File Path: modules/leveling.js
 // ==========================================
+const { decorateStarryEmbed } = require('../utils/starryEmbedEmojis');
 const { 
     EmbedBuilder, 
     ActionRowBuilder, 
@@ -156,7 +157,9 @@ async function sendLevelUpAnnouncement(guild, settings, user, level, xp, fallbac
     const channel = resolveLevelAnnouncementChannel(guild, settings, fallbackChannel);
     if (!channel) return false;
     try {
-        await channel.send(buildLevelUpPayload(user, level, xp, guild, settings));
+        const payload = buildLevelUpPayload(user, level, xp, guild, settings);
+        if (payload.embeds?.[0]) await decorateStarryEmbed(payload.embeds[0], guild, 'leveling');
+        await channel.send(payload);
         return true;
     } catch (error) {
         console.error('[Leveling] Could not send level-up announcement:', error.message);
@@ -537,6 +540,7 @@ const levelingModule = (client) => {
                 let userData = await LevelUser.findOne({ userId: targetUser.id, guildId });
                 if (!userData) userData = { xp: 0, level: 0, messages: 0, vc_time: 0 };
                 const embed = await buildRankEmbed(targetUser, userData, message.guild);
+                await decorateStarryEmbed(embed, message.guild, 'leveling');
                 return message.reply({ embeds: [embed] }).catch(() => {});
             }
 
@@ -624,7 +628,7 @@ const levelingModule = (client) => {
                         const previewText = replaceLvlPlaceholders(latest.pingContent || DEFAULT_LEVEL_UP_MESSAGE, message.author, 5, 2500, message.guild);
                         const previewPayload = { content: `${previewText} *(Setup Preview)*`, allowedMentions: { parse: [] } };
                         if (latest.embedEnabled === true) {
-                            previewPayload.embeds = [buildLevelUpEmbed(message.author, 5, 2500, message.guild, latest)];
+                            previewPayload.embeds = [await decorateStarryEmbed(buildLevelUpEmbed(message.author, 5, 2500, message.guild, latest), message.guild, 'leveling')];
                         }
                         return message.reply(previewPayload);
                     }
@@ -973,7 +977,7 @@ const levelingModule = (client) => {
             if (interaction.customId === 'lvl_btn_preview') {
                 try {
                     const latest = await LevelSettings.findOne({ guildId: interaction.guildId }) || settings;
-                    const previewEmbed = buildLevelUpEmbed(interaction.user, 5, 2500, interaction.guild, latest);
+                    const previewEmbed = await decorateStarryEmbed(buildLevelUpEmbed(interaction.user, 5, 2500, interaction.guild, latest), interaction.guild, 'leveling');
                     const pingText = replaceLvlPlaceholders(latest.pingContent || '✨ <@{user}> just hit **Level {level}**!', interaction.user, 5, 2500, interaction.guild);
 
                     const previewPayload = {
