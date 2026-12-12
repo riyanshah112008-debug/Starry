@@ -142,14 +142,25 @@ function sanitizeComponents(components, emojis) {
             }
             if (isSelect && Array.isArray(data.options)) {
                 for (const option of data.options) {
+                    const optionData = getData(option);
+                    if (!optionData) continue;
                     const categoryKeys = { music: 'music', mod: 'mod-action', booster: 'gift', util: 'help', social: 'magic', eco: 'gift', game: 'magic', sys: 'features', home: 'help' };
-                    const optionValue = String(option.value || '').toLowerCase();
-                    const optionKey = categoryKeys[optionValue] || inferStarryEmojiKey(String(option.value || '') + ' ' + String(option.label || ''), key);
+                    const optionValue = String(optionData.value || '').toLowerCase();
+                    const optionKey = categoryKeys[optionValue] || inferStarryEmojiKey(String(optionData.value || '') + ' ' + String(optionData.label || ''), key);
                     const icon = emojiMentionToObject(emojiToken(emojis, optionKey));
-                    if (icon) option.emoji = { id: icon.id, name: icon.name };
-                    else if (option.emoji) delete option.emoji;
-                    if (typeof option.label === 'string') option.label = stripDiscordEmoji(option.label).slice(0, 100);
-                    if (typeof option.description === 'string') option.description = stripDiscordEmoji(option.description).slice(0, 100);
+                    if (icon && typeof option.setEmoji === 'function') option.setEmoji({ id: icon.id, name: icon.name });
+                    else if (icon) optionData.emoji = { id: icon.id, name: icon.name };
+                    else if (optionData.emoji) delete optionData.emoji;
+                    if (typeof optionData.label === 'string') {
+                        const cleanLabel = stripDiscordEmoji(optionData.label).slice(0, 100);
+                        if (typeof option.setLabel === 'function') option.setLabel(cleanLabel);
+                        else optionData.label = cleanLabel;
+                    }
+                    if (typeof optionData.description === 'string') {
+                        const cleanDescription = stripDiscordEmoji(optionData.description).slice(0, 100);
+                        if (typeof option.setDescription === 'function') option.setDescription(cleanDescription);
+                        else optionData.description = cleanDescription;
+                    }
                 }
             }
         }
