@@ -48,9 +48,13 @@ async function decorateStarryEmbed(embed, guild, key = null) {
     const emojis = await ensureModerationEmojis(guild);
     const token = emojiToken(emojis, key);
     if (token && typeof embed.data.title === 'string' && embed.data.title.trim() && !embed.data.title.startsWith(token)) {
-        embed.setTitle(`${token} ${embed.data.title}`.slice(0, 256));
+        const title = `${token} ${embed.data.title}`.slice(0, 256);
+        if (typeof embed.setTitle === 'function') embed.setTitle(title);
+        else data.title = title;
     } else if (token && typeof embed.data.description === 'string' && embed.data.description.trim() && !embed.data.title && !embed.data.description.startsWith(token)) {
-        embed.setDescription(`${token} ${embed.data.description}`.slice(0, 4096));
+        const description = `${token} ${embed.data.description}`.slice(0, 4096);
+        if (typeof embed.setDescription === 'function') embed.setDescription(description);
+        else data.description = description;
     }
     return embed;
 }
