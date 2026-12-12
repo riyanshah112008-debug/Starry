@@ -18,7 +18,7 @@ function inferStarryEmojiKey(value, fallback = 'features') {
     const rules = [
         [/\bunban|unbanned\b/, 'unban'], [/\bban|banned|softban|tempban\b/, 'ban'],
         [/\bkick|kicked\b/, 'kick'], [/\btimeout|timed out|mute|unmute\b/, 'timeout'],
-        [/\bwarn|warning\b/, 'warn-user'], [/\bmoderator|security|anti.?nuke|raid|nuke\b/, 'security'],
+        [/\bwarn|warning\b/, 'warn-user'], [/\bmoderation|mod panel|mod action\b/, 'mod-action'], [/\bmoderator|security|anti.?nuke|raid|nuke\b/, 'security'],
         [/\breason|edit|nickname|rename\b/, 'edit'], [/\bcase|log|audit\b/, 'logs'],
         [/\buser|member|avatar|profile|whois|host|claimer|sender\b/, 'user-info'],
         [/\bduration|expires|time\b/, 'timeout'], [/\brole\b/, 'manage-roles'],
