@@ -2,7 +2,6 @@
 
 const { Events, MessageFlags } = require('discord.js');
 const clients = new WeakMap();
-const { installClientEmojiPolicy, installInteractionEmojiPolicy } = require('./starryEmbedEmojis');
 
 function isAcknowledged(interaction) {
     return Boolean(interaction && (interaction.deferred || interaction.replied));
@@ -51,7 +50,6 @@ async function sendFailureResponse(interaction, error) {
 }
 
 async function dispatch(state, interaction) {
-    installInteractionEmojiPolicy(interaction);
     const orderedHandlers = Array.from(state.handlers.entries()).sort((a, b) =>
         (b[1].priority - a[1].priority) || (a[1].sequence - b[1].sequence)
     );
@@ -79,7 +77,6 @@ function registerInteractionHandler(client, key, handler, options = {}) {
     if (!state) {
         state = { handlers: new Map(), listener: null, nextSequence: 0 };
         state.listener = interaction => { void dispatch(state, interaction); };
-        installClientEmojiPolicy(client);
         clients.set(client, state);
         client.on(Events.InteractionCreate, state.listener);
     }
