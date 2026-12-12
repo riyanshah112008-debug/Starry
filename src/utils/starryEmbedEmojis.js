@@ -86,15 +86,25 @@ async function decorateStarryPayload(payload, guild) {
                     : /lock/.test(label) ? 'lockdown'
                     : /help|category/.test(label) ? 'help'
                     : 'features';
-                const icon = starryButtonEmoji(emojis, key);
+                const isButton = data.type === 2 || typeof component.setEmoji === 'function';
+                const icon = isButton ? starryButtonEmoji(emojis, key) : undefined;
                 if (icon && typeof component.setEmoji === 'function') component.setEmoji(icon);
                 else if (icon) data.emoji = icon;
-                else if (data.emoji && !data.emoji.id) delete data.emoji;
+                else if (isButton && data.emoji && !data.emoji.id) delete data.emoji;
                 if (data.label) data.label = stripUnicodeEmoji(data.label);
                 if (data.placeholder) data.placeholder = stripUnicodeEmoji(data.placeholder);
                 if (Array.isArray(data.options)) {
                     for (const option of data.options) {
-                        if (option.emoji && !option.emoji.id) delete option.emoji;
+                        const optionKey = /music/.test(String(option.value || '').toLowerCase()) ? 'music'
+                            : /mod/.test(String(option.value || '').toLowerCase()) ? 'mod-action'
+                            : /ticket/.test(String(option.value || '').toLowerCase()) ? 'ticket'
+                            : /giveaway/.test(String(option.value || '').toLowerCase()) ? 'giveaway'
+                            : /verify/.test(String(option.value || '').toLowerCase()) ? 'verify'
+                            : /help|home/.test(String(option.value || '').toLowerCase()) ? 'help'
+                            : 'features';
+                        const optionIcon = starryButtonEmoji(emojis, optionKey);
+                        if (optionIcon) option.emoji = optionIcon;
+                        else if (option.emoji && !option.emoji.id) delete option.emoji;
                         if (option.label) option.label = stripUnicodeEmoji(option.label);
                     }
                 }
