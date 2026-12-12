@@ -1,16 +1,16 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
 const config = require('../config');
-const { emojiToken } = require('./moderationEmojis');
+const { emojiToken, formatEmojiLabel } = require('./moderationEmojis');
 
 const BASE_HELP_CATEGORIES = [
-    { id: 'music', label: 'Music & Hi-Fi Audio (37)', desc: 'Playback, Autoplay, Spotify, DSP filters, 24/7 & controller', emoji: '🎵' },
-    { id: 'mod', label: 'Moderation & AutoMod (45+)', desc: 'AutoMod for emojis & links, bans, mutes, lockdowns & nukes', emoji: '🛡️' },
-    { id: 'booster', label: 'Booster Studio & Shared Roles (4)', desc: 'Custom roles, shared booster perks & administration', emoji: '🚀' },
-    { id: 'util', label: 'Utility & AI Innovations (50+)', desc: 'Spark AI, Astral Portal, Pulse, Code Studio & Gazette', emoji: '🛠️' },
-    { id: 'social', label: 'Social & Expressions (44)', desc: 'Hug, kiss, slap, anime GIFs, interactions & counters', emoji: '🎭' },
-    { id: 'eco', label: 'Economy & RPG Adventure (32)', desc: 'Passport, beg, scavenge, heists, crates, shop & mining', emoji: '💰' },
-    { id: 'game', label: 'Cosmic Arcade & Boss Raids (12)', desc: 'Co-op World Boss Raids, Blackjack, Mines & Wordle', emoji: '🎮' },
-    { id: 'sys', label: 'Multi-Bot & Systems (26)', desc: 'Multi-bot cluster, automated giveaways & tickets', emoji: '🤖' }
+    { id: 'music', label: 'Music & Hi-Fi Audio (37)', desc: 'Playback, Autoplay, Spotify, DSP filters, 24/7 & controller' },
+    { id: 'mod', label: 'Moderation & AutoMod (45+)', desc: 'AutoMod for emojis & links, bans, mutes, lockdowns & nukes' },
+    { id: 'booster', label: 'Booster Studio & Shared Roles (4)', desc: 'Custom roles, shared booster perks & administration' },
+    { id: 'util', label: 'Utility & AI Innovations (50+)', desc: 'Spark AI, Astral Portal, Pulse, Code Studio & Gazette' },
+    { id: 'social', label: 'Social & Expressions (44)', desc: 'Hug, kiss, slap, anime GIFs, interactions & counters' },
+    { id: 'eco', label: 'Economy & RPG Adventure (32)', desc: 'Passport, beg, scavenge, heists, crates, shop & mining' },
+    { id: 'game', label: 'Cosmic Arcade & Boss Raids (12)', desc: 'Co-op World Boss Raids, Blackjack, Mines & Wordle' },
+    { id: 'sys', label: 'Multi-Bot & Systems (26)', desc: 'Multi-bot cluster, automated giveaways & tickets' }
 ];
 
 function getHelpCategories() { return BASE_HELP_CATEGORIES; }
@@ -156,14 +156,14 @@ function buildCategoryEmbed(catId, customPrefix, emojis = null) {
                 `Select a category from the dropdown menu below or click the quick action buttons.`
             )
             .addFields(
-                { name: '🎵 Music (37)', value: `\`${prefix}play\`, \`${prefix}autoplay\`, \`${prefix}spotify\``, inline: true },
-                { name: '🛡️ Moderation (40+)', value: `\`${prefix}ban\`, \`${prefix}lockdown\`, \`${prefix}modpanel\``, inline: true },
-                { name: '🚀 Vanity & Colors (6)', value: `\`${prefix}color\`, \`${prefix}boosterrole\`, \`${prefix}boostperks\``, inline: true },
-                { name: '🛠️ Utility (50+)', value: `\`${prefix}spark\`, \`${prefix}portal\`, \`${prefix}remind\``, inline: true },
-                { name: '🎮 Arcade (12)', value: `\`${prefix}raid\`, \`${prefix}blackjack\`, \`${prefix}mines\``, inline: true },
-                { name: '💰 Economy (32)', value: `\`${prefix}profile\`, \`${prefix}crime\`, \`${prefix}shop\``, inline: true },
-                { name: '🎭 Social (44)', value: `\`${prefix}hug\`, \`${prefix}kiss\`, \`${prefix}bonk\``, inline: true },
-                { name: '🤖 Systems', value: `\`${prefix}multibot\`, \`${prefix}telemetry\``, inline: true }
+                { name: formatEmojiLabel(emojis, 'music', 'Music (37)'), value: `\`${prefix}play\`, \`${prefix}autoplay\`, \`${prefix}spotify\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'mod-action', 'Moderation (40+)'), value: `\`${prefix}ban\`, \`${prefix}lockdown\`, \`${prefix}modpanel\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'gift', 'Vanity & Colors (6)'), value: `\`${prefix}color\`, \`${prefix}boosterrole\`, \`${prefix}boostperks\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'help', 'Utility (50+)'), value: `\`${prefix}spark\`, \`${prefix}portal\`, \`${prefix}remind\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'magic', 'Arcade (12)'), value: `\`${prefix}raid\`, \`${prefix}blackjack\`, \`${prefix}mines\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'gift', 'Economy (32)'), value: `\`${prefix}profile\`, \`${prefix}crime\`, \`${prefix}shop\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'magic', 'Social (44)'), value: `\`${prefix}hug\`, \`${prefix}kiss\`, \`${prefix}bonk\``, inline: true },
+                { name: formatEmojiLabel(emojis, 'features', 'Systems'), value: `\`${prefix}multibot\`, \`${prefix}telemetry\``, inline: true }
             );
 
     }
