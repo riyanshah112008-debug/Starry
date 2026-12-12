@@ -49,18 +49,22 @@ function keyForComponent(data, parentId = '') {
     const value = (String(data.custom_id || data.customId || parentId || '') + ' ' +
         String(data.label || data.placeholder || '')).toLowerCase();
     const rules = [
-        [/help_btn_music|\bmusic\b|\bplay\b|\bqueue\b/, 'music'],
-        [/help_btn_mod|\bmoderation\b|\bmod\b|\bban\b|\bkick\b/, 'mod-action'],
-        [/help_btn_booster|\bbooster\b|\bboost\b/, 'gift'],
-        [/help_btn_util|\butility\b|\bhelp\b|\bcategory\b/, 'help'],
-        [/help_btn_eco|\beconomy\b|\bshop\b/, 'gift'],
-        [/\bticket|support\b/, 'ticket'], [/\bgiveaway\b/, 'giveaway'],
-        [/\bdj\b/, 'dj'], [/\bverify|captcha\b/, 'verify'], [/\brole\b/, 'manage-roles'],
-        [/\blocked|lockdown\b/, 'lockdown'], [/\bunban\b/, 'unban'], [/\bwarn\b/, 'warn-user'],
-        [/\btimeout|mute\b/, 'timeout'], [/\bconfession\b/, 'confession'],
-        [/\blevel\b/, 'leveling'], [/\bautomod\b/, 'automod'], [/\bsecurity\b/, 'security'],
-        [/\bpremium\b/, 'premium'], [/\bstarboard\b/, 'starboard'], [/\bbirthday\b/, 'birthday'],
-        [/\breaction.?role\b/, 'reaction-roles'], [/\bmedia|avatar|image\b/, 'media'], [/\bmagic|ai\b/, 'magic']
+        [/help_btn_music|music|queue|play|pause|resume|skip|stop|volume|shuffle|loop|seek|previous|next|spotify|audio|track/, 'music'],
+        [/help_btn_mod|moderation|modpanel|mod_panel|ban|unban|kick|warn|timeout|mute|purge|case/, 'mod-action'],
+        [/help_btn_booster|booster|boost|economy|shop|gift/, 'gift'],
+        [/help_btn_util|utility|help|category|overview|home/, 'help'],
+        [/help_btn_eco|economy|shop/, 'gift'],
+        [/ticket|support|transcript/, 'ticket'], [/giveaway|reroll|winner/, 'giveaway'],
+        [/dj|equalizer|filter|sound/, 'dj'], [/verify|verification|captcha/, 'verify'],
+        [/manage.?roles|role/, 'manage-roles'], [/lockdown|lock/, 'lockdown'], [/unlock/, 'unlock'],
+        [/unban/, 'unban'], [/warn/, 'warn-user'], [/timeout|mute/, 'timeout'],
+        [/delete|purge|remove/, 'delete'], [/edit|nickname|rename/, 'edit'],
+        [/confession|whisper/, 'confession'], [/level|rank|xp/, 'leveling'],
+        [/automod|anti.?spam|anti.?link|anti.?emoji/, 'automod'], [/security|raid|nuke|shield/, 'security'],
+        [/premium|subscription|perk|upgrade/, 'premium'], [/starboard|showcase/, 'starboard'],
+        [/birthday|birth/, 'birthday'], [/reaction.?role/, 'reaction-roles'],
+        [/media|avatar|image|banner|attachment/, 'media'], [/magic|ai|artwork/, 'magic'],
+        [/announcement|broadcast/, 'announcement'], [/link|dashboard|portal|invite/, 'link']
     ];
     const found = rules.find(function (entry) { return entry[0].test(value); });
     return found ? found[1] : inferStarryEmojiKey(value, 'features');
