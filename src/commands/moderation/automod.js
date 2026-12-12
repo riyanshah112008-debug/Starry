@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require("disc
 const db = require("../../utils/database");
 const config = require("../../config");
 const automodHelper = require("../../utils/automodHelper");
+const { decorateStarryEmbed } = require("../../utils/starryEmbedEmojis");
 
 module.exports = {
   name: "automod",
@@ -84,6 +85,7 @@ module.exports = {
       const overrides = await automodHelper.listGuildOverrides(guild.id);
       const embed = automodHelper.buildServerAutomodEmbed(guild, shouldEnable, overrides);
       const buttons = automodHelper.createServerAutomodButtons(context.channel?.id || "", shouldEnable);
+      await decorateStarryEmbed(embed, guild, 'automod');
       return context.reply({
         content: `${shouldEnable ? "✅" : "🚫"} Server-wide AutoMod is now **${shouldEnable ? "ENABLED" : "DISABLED"}**.`,
         embeds: [embed],
@@ -105,6 +107,7 @@ module.exports = {
         .setFooter({ text: "Use ,automod <invites|links|spam|mentions> <on/off> to toggle" })
         .setTimestamp();
 
+      await decorateStarryEmbed(statusEmbed, guild, 'automod');
       return context.reply({ embeds: [statusEmbed] });
     }
 
