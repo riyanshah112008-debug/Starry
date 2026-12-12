@@ -54,6 +54,8 @@ const EMOJI_SPECS = Object.freeze([
 ]);
 
 const guildEmojiJobs = new Map();
+const guildEmojiCache = new Map();
+const EMOJI_CACHE_TTL_MS = 5 * 60 * 1000;
 const EMPTY_EMOJIS = Object.freeze({});
 
 function findEmoji(collection, name) {
@@ -76,6 +78,8 @@ function formatEmojiLabel(emojis, key, label) {
 
 async function ensureModerationEmojis(guild) {
     if (!guild || !guild.id || !guild.emojis) return EMPTY_EMOJIS;
+    const cached = guildEmojiCache.get(guild.id);
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
     if (guildEmojiJobs.has(guild.id)) return guildEmojiJobs.get(guild.id);
 
     const job = (async () => {
@@ -94,9 +98,12 @@ async function ensureModerationEmojis(guild) {
             }
         }
 
-        return Object.freeze({ ...emojiMap });
+        const result = Object.freeze({ ...emojiMap });
+        guildEmojiCache.set(guild.id, { value: result, expiresAt: Date.now() + EMOJI_CACHE_TTL_MS });
+        return result;
     })().catch(error => {
         console.warn('[Starry Emojis] Could not read server emoji IDs:', error?.name || 'Error');
+        guildEmojiCache.set(guild.id, { value: EMPTY_EMOJIS, expiresAt: Date.now() + 30_000 });
         return EMPTY_EMOJIS;
     }).finally(() => {
         guildEmojiJobs.delete(guild.id);
