@@ -187,20 +187,20 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
     const spec = getWickAction(action);
 
     const embed = new EmbedBuilder()
-        .setAuthor({ name: `${spec.emoji} ${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
+        .setAuthor({ name: `${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
 
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
         embed.addFields({ name: 'User', value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
     }
     if (moderator) {
-        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+        embed.addFields({ name: 'Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
     }
     if (duration) {
-        embed.addFields({ name: '⏳ Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: 'Duration', value: `\`${duration}\``, inline: true });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: 'Reason', value: `>>> ${reason}`, inline: false });
     }
 
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
@@ -249,13 +249,13 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
     const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)`, inline: false });
+        embed.addFields({ name: 'User', value: `<@${target.id}> (\`${tag}\`)`, inline: false });
     }
     if (moderator) {
-        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+        embed.addFields({ name: 'Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: 'Reason', value: `>>> ${reason}`, inline: false });
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
