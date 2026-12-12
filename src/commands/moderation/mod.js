@@ -105,7 +105,7 @@ function buildStarryLogEmbed({ title, color, target, moderator, reason, duration
     const embed = new EmbedBuilder()
         .setColor(color || '#ED4245')
         .setAuthor({ 
-            name: `${emojiToken(emojis, LOG_ICONS[title])}${emojiToken(emojis, LOG_ICONS[title]) ? ' ' : ''}${title}`, 
+            name: title, 
             iconURL: safeIcon(targetAvatar)
         });
 
@@ -142,7 +142,7 @@ function buildStarryLogEmbed({ title, color, target, moderator, reason, duration
     }
 
     embed.setFooter({ 
-        text: `User ID: ${target?.id || 'N/A'} • Starry Security Engine`, 
+        text: 'Starry Security Engine', 
         iconURL: safeIcon(guildAvatar) 
     });
     embed.setTimestamp();
@@ -190,7 +190,7 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
 
     const embed = new EmbedBuilder()
         .setColor('#F28C28')
-        .setAuthor({ name: `${emojiToken(emojis, action)}${emojiToken(emojis, action) ? ' ' : ''}${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
+        .setAuthor({ name: `${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
 
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
@@ -250,8 +250,7 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, dur
         throw new Error(`Unknown confirmation verdict: ${verdict}`);
     }
 
-    const actionEmoji = emojiToken(emojis, action);
-    const embed = new EmbedBuilder().setColor(color).setAuthor({ name: `${actionEmoji}${actionEmoji ? ' ' : ''}${authorName}` });
+    const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
         embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${tag}\`)`, inline: false });
