@@ -733,8 +733,9 @@ const components = createHelpComponents();
                 .setFooter({ text: `Announced by ${ctx.user.tag}`, iconURL: ctx.user.displayAvatarURL({ dynamic: true }) })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'announcement');
             await ctx.channel.send({ embeds: [embed] });
-            if (ctx.isSlash) ctx.reply({ content: '✅ Announcement sent!', ephemeral: true });
+            if (ctx.isSlash) ctx.reply({ content: 'Announcement sent!', ephemeral: true });
         }
     },
 
@@ -1031,6 +1032,7 @@ const components = createHelpComponents();
                 new ButtonBuilder().setLabel('➕ Add Starry').setStyle(ButtonStyle.Link).setURL(`https://discord.com/oauth2/authorize?client_id=${ctx.client.user.id}&permissions=0&scope=bot%20applications.commands`)
             );
 
+            await decorateStarryEmbed(embed, ctx.guild, 'link');
             return ctx.reply({ embeds: [embed], components: [row] });
         }
     },
@@ -1082,6 +1084,7 @@ const components = createHelpComponents();
                 .setFooter({ text: `Use ,premium perks to view the available plans` })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'premium');
             const row = new ActionRowBuilder().addComponents(
                 new ButtonBuilder()
                     .setCustomId('premium_view_perks_btn')
