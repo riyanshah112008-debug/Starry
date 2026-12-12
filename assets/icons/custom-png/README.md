@@ -8,23 +8,22 @@ The archive must contain the `starry_emojis/` folder and all 40 `starry_<name>.p
 
 The custom art takes precedence for 128px embed icons. The existing SVG icon set remains the fallback when the archive is missing or invalid. The normal `npm run build:icons` command does not overwrite this archive.
 
-## Server moderation emojis
+## Discord server emoji integration
 
-For moderation embeds, manually add these PNGs to the Discord server as custom emojis. Use the exact names below (Discord emoji names use underscores):
+The bot resolves the imported custom emojis from the current guild by their exact names. All 40 feature emojis use the `starry_` prefix, and the imported `preview` emoji is also recognized as a decorative asset.
 
-- `user_info` — User
-- `security` — Moderator
-- `edit` — Reason
-- `timeout` — Duration
-- `logs` — Case ID
-- `ban` — Ban
-- `kick` — Kick
-- `unban` — Unban
-- `warn` — Warning
-- `untimeout` — Timeout removed
-- `mod_action` — Warnings cleared / generic moderation action
-- `delete` — Purge / message deletion
-- `lockdown` — Channel locked
-- `unlock` — Channel unlocked
+- `starry_ban`, `starry_kick`, `starry_unban`
+- `starry_mute`, `starry_unmute`, `starry_warn`, `starry_timeout`, `starry_untimeout`
+- `starry_mod_action`, `starry_manage_user`, `starry_manage_roles`, `starry_manage_server`
+- `starry_lockdown`, `starry_unlock`, `starry_delete`, `starry_edit`
+- `starry_verify`, `starry_security`, `starry_logs`, `starry_announcement`
+- `starry_giveaway`, `starry_starboard`, `starry_birthday`, `starry_confession`
+- `starry_ticket`, `starry_premium`, `starry_music`, `starry_dj`
+- `starry_reaction_roles`, `starry_leveling`, `starry_automod`, `starry_ai_features`
+- `starry_features`, `starry_user_info`, `starry_help`, `starry_warn_user`
+- `starry_link`, `starry_media`, `starry_gift`, `starry_magic`
+- `preview` (decorative preview; not a feature icon)
 
-The bot reads each emoji's ID from that server at command time and renders it as a Discord custom-emoji mention. It does **not** create, upload, or substitute Unicode/standard Discord emojis. If an emoji has not been added yet, its label appears as plain text until it is added. Adding emojis later does not require a bot restart.
+Semantic moderation fields reuse the matching imported IDs: `starry_user_info` for User, `starry_security` for Moderator, `starry_edit` for Reason, `starry_timeout` for Duration, and `starry_logs` for Case ID.
+
+Starry reads emoji IDs from each server at command time. It does **not** create, upload, or substitute Unicode/standard Discord emojis. If an emoji is missing from a server, its label appears as plain text until that emoji is added. Adding emojis later does not require a bot restart.
