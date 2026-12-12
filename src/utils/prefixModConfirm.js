@@ -9,6 +9,7 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
 const { hasIcon, iconAttachment } = require('./embedIcons');
+const { emojiToken, formatEmojiLabel } = require('./moderationEmojis');
 
 const CONFIRM_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -53,32 +54,32 @@ function targetTag(target) {
     return target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
 }
 
-function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild }) {
+function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild, emojis }) {
     const spec = getConfirmAction(action);
 
     const embed = new EmbedBuilder()
         .setColor('#F28C28')
         .setAuthor({
-            name: `${spec.label} Confirmation`,
+            name: `${emojiToken(emojis, action)}${emojiToken(emojis, action) ? ' ' : ''}${spec.label} Confirmation`,
             iconURL: typeof guild?.iconURL === 'function' ? (guild.iconURL({ dynamic: true }) || undefined) : undefined
         });
 
     if (target) {
         embed.addFields({
-            name: '👤 User',
+            name: formatEmojiLabel(emojis, 'user', 'User'),
             value: `<@${target.id}> (\`${targetTag(target)}\`)\n**User ID:** \`${target.id}\``,
             inline: false
         });
     }
     if (moderator) {
         embed.addFields({
-            name: '🛡️ Moderator',
+            name: formatEmojiLabel(emojis, 'moderator', 'Moderator'),
             value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`,
             inline: false
         });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'reason', 'Reason'), value: `>>> ${reason}`, inline: false });
     }
 
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
@@ -107,7 +108,7 @@ function confirmInteractionAllowed(parsed, userId, moderatorId) {
     return String(userId) === String(moderatorId);
 }
 
-function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId }) {
+function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId, emojis }) {
     const spec = getConfirmAction(action);
 
     let authorName;
@@ -125,20 +126,22 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId 
         throw new Error(`Unknown confirmation verdict: ${verdict}`);
     }
 
-    const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
+    const actionEmoji = emojiToken(emojis, action);
+    const embed = new EmbedBuilder().setColor(color).setAuthor({ name: `${actionEmoji}${actionEmoji ? ' ' : ''}${authorName}` });
     if (target) {
-        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${targetTag(target)}\`)`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${targetTag(target)}\`)`, inline: false });
     }
     if (moderator) {
         embed.addFields({
-            name: '🛡️ Moderator',
+            name: formatEmojiLabel(emojis, 'moderator', 'Moderator'),
             value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`,
             inline: false
         });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'reason', 'Reason'), value: `>>> ${reason}`, inline: false });
     }
+    if (caseId) embed.addFields({ name: formatEmojiLabel(emojis, 'case', 'Case ID'), value: `\`#${caseId}\``, inline: true });
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
     // Keep the outcome card compact; embed colour signals the verdict.

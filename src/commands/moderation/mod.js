@@ -15,6 +15,7 @@ const {
 const BOT_OWNERS = ['1465049039153135639', '1257676837249617971'];
 
 const { hasIcon, iconAttachment } = require('../../utils/embedIcons');
+const { ensureModerationEmojis, emojiToken, formatEmojiLabel } = require('../../utils/moderationEmojis');
 
 const safeIcon = (url) => (url ? String(url) : undefined);
 
@@ -97,41 +98,41 @@ function parseModeratorDisplay(moderator, reason, guild) {
     return `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`) [Bot]`;
 }
 
-function buildStarryLogEmbed({ title, color, target, moderator, reason, duration, expiresAt, caseId, extraFields = [], guild }) {
+function buildStarryLogEmbed({ title, color, target, moderator, reason, duration, expiresAt, caseId, extraFields = [], guild, emojis }) {
     const targetAvatar = target?.displayAvatarURL ? target.displayAvatarURL() : guild?.iconURL();
     const guildAvatar = guild?.iconURL();
 
     const embed = new EmbedBuilder()
         .setColor(color || '#ED4245')
         .setAuthor({ 
-            name: title, 
+            name: `${emojiToken(emojis, LOG_ICONS[title])}${emojiToken(emojis, LOG_ICONS[title]) ? ' ' : ''}${title}`, 
             iconURL: safeIcon(targetAvatar)
         });
 
     if (target) {
         const targetTag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
         const targetId = target.id || 'N/A';
-        embed.addFields({ name: 'Target User', value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'Target User'), value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
     }
 
     const modValue = parseModeratorDisplay(moderator, reason, guild);
-    embed.addFields({ name: '🛡️ Moderator', value: modValue, inline: false });
+    embed.addFields({ name: formatEmojiLabel(emojis, 'moderator', 'Moderator'), value: modValue, inline: false });
 
     if (caseId) {
-        embed.addFields({ name: 'Case ID', value: `\`#${caseId}\``, inline: true });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'case', 'Case ID'), value: `\`#${caseId}\``, inline: true });
     }
 
     if (duration) {
-        embed.addFields({ name: '⏱️ Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'duration', 'Duration'), value: `\`${duration}\``, inline: true });
     }
 
     if (expiresAt) {
         const timestamp = Math.floor(new Date(expiresAt).getTime() / 1000);
-        embed.addFields({ name: 'Until', value: `<t:${timestamp}:F> (<t:${timestamp}:R>)`, inline: true });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'duration', 'Until'), value: `<t:${timestamp}:F> (<t:${timestamp}:R>)`, inline: true });
     }
 
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'reason', 'Reason'), value: `>>> ${reason}`, inline: false });
     }
 
     if (extraFields.length > 0) {
@@ -146,9 +147,10 @@ function buildStarryLogEmbed({ title, color, target, moderator, reason, duration
     });
     embed.setTimestamp();
 
-    // Every log embed carries its feature icon; unknown titles fall back
-    // to the generic moderation shield so none render bare.
-    return applyEmbedIcon(embed, LOG_ICONS[title] || 'mod-action');
+    // Use the server's custom emoji ID in the author line. No PNG attachment
+    // is sent, preventing a large standalone gavel image below the embed.
+    embed.iconFiles = [];
+    return embed;
 }
 
 // ==========================================
@@ -183,25 +185,25 @@ function getWickAction(action) {
     }
 }
 
-function buildWickConfirmEmbed({ action, target, moderator, reason, duration, caseId, guild }) {
+function buildWickConfirmEmbed({ action, target, moderator, reason, duration, caseId, guild, emojis }) {
     const spec = getWickAction(action);
 
     const embed = new EmbedBuilder()
         .setColor('#F28C28')
-        .setAuthor({ name: `${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
+        .setAuthor({ name: `${emojiToken(emojis, action)}${emojiToken(emojis, action) ? ' ' : ''}${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
 
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
     }
     if (moderator) {
-        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'moderator', 'Moderator'), value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
     }
     if (duration) {
-        embed.addFields({ name: '⏱️ Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'duration', 'Duration'), value: `\`${duration}\``, inline: true });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'reason', 'Reason'), value: `>>> ${reason}`, inline: false });
     }
 
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
@@ -230,7 +232,7 @@ function wickInteractionAllowed(parsed, userId, moderatorId) {
     return String(userId) === String(moderatorId);
 }
 
-function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, caseId, guild }) {
+function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, duration, caseId, guild, emojis }) {
     const spec = getWickAction(action);
 
     let authorName;
@@ -248,17 +250,20 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
         throw new Error(`Unknown confirmation verdict: ${verdict}`);
     }
 
-    const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
+    const actionEmoji = emojiToken(emojis, action);
+    const embed = new EmbedBuilder().setColor(color).setAuthor({ name: `${actionEmoji}${actionEmoji ? ' ' : ''}${authorName}` });
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${tag}\`)`, inline: false });
     }
     if (moderator) {
-        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'moderator', 'Moderator'), value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'reason', 'Reason'), value: `>>> ${reason}`, inline: false });
     }
+    if (duration) embed.addFields({ name: formatEmojiLabel(emojis, 'duration', 'Duration'), value: `\`${duration}\``, inline: true });
+    if (caseId) embed.addFields({ name: formatEmojiLabel(emojis, 'case', 'Case ID'), value: `\`#${caseId}\``, inline: true });
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
     // Keep the outcome card compact; embed colour communicates
@@ -431,6 +436,7 @@ module.exports = {
 
         await interaction.deferReply({ ephemeral: true });
         const caseId = Math.floor(Math.random() * 90000) + 10000;
+        const emojis = await ensureModerationEmojis(guild);
 
         try {
             switch (subcommand) {
@@ -445,7 +451,7 @@ module.exports = {
                     if (targetMember && !targetMember.bannable && !isOwner) return interaction.editReply({ content: '❌ Bot lacks permission.' });
 
                     // Wick-style confirmation: nothing is applied until Save is pressed.
-                    const banConfirmEmbed = buildWickConfirmEmbed({ action: 'ban', target: targetUser, moderator: user, reason, caseId, guild });
+                    const banConfirmEmbed = buildWickConfirmEmbed({ action: 'ban', target: targetUser, moderator: user, reason, caseId, guild, emojis });
                     await interaction.editReply({
                         embeds: [banConfirmEmbed],
                         files: banConfirmEmbed.iconFiles,
@@ -453,7 +459,7 @@ module.exports = {
                     });
                     const verdict = await collectWickVerdict(interaction, { caseId, action: 'ban', moderatorId: user.id });
                     if (verdict !== 'save') {
-                        const banOutcomeEmbed = buildWickOutcomeEmbed({ action: 'ban', verdict, target: targetUser, moderator: user, reason, caseId, guild });
+                        const banOutcomeEmbed = buildWickOutcomeEmbed({ action: 'ban', verdict, target: targetUser, moderator: user, reason, caseId, guild, emojis });
                         return interaction.editReply({
                             embeds: [banOutcomeEmbed],
                             files: banOutcomeEmbed.iconFiles,
@@ -470,7 +476,8 @@ module.exports = {
                         moderator: user,
                         reason: reason,
                         caseId: caseId,
-                        guild
+                        guild,
+                        emojis
                     });
 
                     const logChannel = await getLogCh('moderate');
@@ -498,7 +505,8 @@ module.exports = {
                         moderator: user,
                         reason: reason,
                         caseId: caseId,
-                        guild
+                        guild,
+                        emojis
                     });
 
                     const logChannel = await getLogCh('moderate');
@@ -517,7 +525,7 @@ module.exports = {
                     if (!canModerate(targetMember)) return interaction.editReply({ content: '❌ Hierarchy protection triggered.' });
 
                     // Wick-style confirmation: nothing is applied until Save is pressed.
-                    const kickConfirmEmbed = buildWickConfirmEmbed({ action: 'kick', target: targetUser, moderator: user, reason, caseId, guild });
+                    const kickConfirmEmbed = buildWickConfirmEmbed({ action: 'kick', target: targetUser, moderator: user, reason, caseId, guild, emojis });
                     await interaction.editReply({
                         embeds: [kickConfirmEmbed],
                         files: kickConfirmEmbed.iconFiles,
@@ -525,7 +533,7 @@ module.exports = {
                     });
                     const verdict = await collectWickVerdict(interaction, { caseId, action: 'kick', moderatorId: user.id });
                     if (verdict !== 'save') {
-                        const kickOutcomeEmbed = buildWickOutcomeEmbed({ action: 'kick', verdict, target: targetUser, moderator: user, reason, caseId, guild });
+                        const kickOutcomeEmbed = buildWickOutcomeEmbed({ action: 'kick', verdict, target: targetUser, moderator: user, reason, caseId, guild, emojis });
                         return interaction.editReply({
                             embeds: [kickOutcomeEmbed],
                             files: kickOutcomeEmbed.iconFiles,
@@ -542,7 +550,8 @@ module.exports = {
                         moderator: user,
                         reason: reason,
                         caseId: caseId,
-                        guild
+                        guild,
+                        emojis
                     });
 
                     const logChannel = await getLogCh('moderate');
@@ -562,7 +571,7 @@ module.exports = {
                     if (!canModerate(targetMember)) return interaction.editReply({ content: '❌ Hierarchy protection triggered.' });
 
                     // Wick-style confirmation: nothing is applied until Save is pressed.
-                    const timeoutConfirmEmbed = buildWickConfirmEmbed({ action: 'timeout', target: targetUser, moderator: user, reason, duration: formatWickDuration(durationMins), caseId, guild });
+                    const timeoutConfirmEmbed = buildWickConfirmEmbed({ action: 'timeout', target: targetUser, moderator: user, reason, duration: formatWickDuration(durationMins), caseId, guild, emojis });
                     await interaction.editReply({
                         embeds: [timeoutConfirmEmbed],
                         files: timeoutConfirmEmbed.iconFiles,
@@ -570,7 +579,7 @@ module.exports = {
                     });
                     const verdict = await collectWickVerdict(interaction, { caseId, action: 'timeout', moderatorId: user.id });
                     if (verdict !== 'save') {
-                        const timeoutOutcomeEmbed = buildWickOutcomeEmbed({ action: 'timeout', verdict, target: targetUser, moderator: user, reason, caseId, guild });
+                        const timeoutOutcomeEmbed = buildWickOutcomeEmbed({ action: 'timeout', verdict, target: targetUser, moderator: user, reason, duration: formatWickDuration(durationMins), caseId, guild, emojis });
                         return interaction.editReply({
                             embeds: [timeoutOutcomeEmbed],
                             files: timeoutOutcomeEmbed.iconFiles,
@@ -592,7 +601,8 @@ module.exports = {
                         duration: `${durationMins}m`,
                         expiresAt: expiresAt,
                         caseId: caseId,
-                        guild
+                        guild,
+                        emojis
                     });
 
                     const logChannel = await getLogCh('moderate');
@@ -618,7 +628,8 @@ module.exports = {
                         moderator: user,
                         reason: reason,
                         caseId: caseId,
-                        guild
+                        guild,
+                        emojis
                     });
 
                     const logChannel = await getLogCh('moderate');
@@ -649,7 +660,8 @@ module.exports = {
                         reason: `Purged ${deleted.size} messages in ${channel}`,
                         extraFields: [{ name: '📺 Channel', value: `<#${channel.id}>`, inline: true }],
                         caseId: caseId,
-                        guild
+                        guild,
+                        emojis
                     });
 
                     const logChannel = (await getLogCh('messages')) || (await getLogCh('moderate'));
@@ -672,7 +684,8 @@ module.exports = {
                         moderator: user,
                         reason: reason,
                         caseId: caseId,
-                        guild
+                        guild,
+                        emojis
                     });
 
                     const logChannel = await getLogCh('moderate');
@@ -703,7 +716,8 @@ module.exports = {
                         moderator: user,
                         reason: 'All active warnings cleared.',
                         caseId: caseId,
-                        guild
+                        guild,
+                        emojis
                     });
 
                     const logChannel = await getLogCh('moderate');
@@ -753,7 +767,8 @@ module.exports = {
                         reason: reason,
                         extraFields: [{ name: '📺 Channel', value: `<#${targetChannel.id}>`, inline: true }],
                         caseId: caseId,
-                        guild
+                        guild,
+                        emojis
                     });
 
                     const logChannel = await getLogCh('channels') || await getLogCh('moderate');
@@ -776,7 +791,8 @@ module.exports = {
                         reason: 'Channel unlocked.',
                         extraFields: [{ name: '📺 Channel', value: `<#${targetChannel.id}>`, inline: true }],
                         caseId: caseId,
-                        guild
+                        guild,
+                        emojis
                     });
 
                     const logChannel = await getLogCh('channels') || await getLogCh('moderate');
@@ -803,7 +819,8 @@ module.exports = {
                         moderator: user,
                         reason: `Changed nickname to ${newNick ? `\`${newNick}\`` : '*Reset*'}`,
                         caseId: caseId,
-                        guild
+                        guild,
+                        emojis
                     });
 
                     const logChannel = await getLogCh('members') || await getLogCh('moderate');

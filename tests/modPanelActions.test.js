@@ -70,10 +70,12 @@ test('panel confirmation embed carries the Wick layout for panel requests', () =
         target: { id: '123456789012345678', tag: 'spammer#0001' },
         moderator: { id: '987654321098765432', tag: 'wiz_1st' },
         reason: 'No reason provided (via Moderation Panel)',
-        caseId: 54321
+        caseId: 54321,
+        emojis: { reason: '<:starry_edit:123456789012345678>' }
     }).toJSON();
     assert.equal(embed.author.name, 'Member Ban Confirmation');
-    assert.ok(embed.fields.some(f => f.name === '📝 Reason'));
+    assert.ok(embed.fields.some(f => f.name === '<:starry_edit:123456789012345678> Reason'));
+    assert.ok(!embed.fields.some(f => f.name === '📝 Reason'));
     assert.equal(embed.footer.text, 'Starry Moderation Engine • Case #54321');
 });
 

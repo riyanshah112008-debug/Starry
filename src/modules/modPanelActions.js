@@ -14,6 +14,7 @@ const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const { randomInt } = require('node:crypto');
 
 const mod = require('../commands/moderation/mod');
+const { ensureModerationEmojis } = require('../utils/moderationEmojis');
 
 const BOT_OWNERS = mod.BOT_OWNERS || [];
 
@@ -57,38 +58,38 @@ function panelPermissionBit(action) {
     }
 }
 
-async function executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator, guild }) {
+async function executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator, guild, emojis }) {
     try {
         const reasonLine = `${reason} | By: ${moderator.tag} (panel)`;
         switch (action) {
             case 'ban':
                 await guild.members.ban(targetId, { reason: reasonLine });
                 return mod.buildStarryLogEmbed({
-                    title: 'Member Banned', emoji: '🔨', color: '#ED4245',
-                    target: targetUser, moderator, reason, caseId, guild
+                    title: 'Member Banned', color: '#ED4245',
+                    target: targetUser, moderator, reason, caseId, guild, emojis
                 });
             case 'kick':
                 await targetMember.kick(reasonLine);
                 return mod.buildStarryLogEmbed({
-                    title: 'Member Kicked', emoji: '👞', color: '#DA373C',
-                    target: targetUser, moderator, reason, caseId, guild
+                    title: 'Member Kicked', color: '#DA373C',
+                    target: targetUser, moderator, reason, caseId, guild, emojis
                 });
             case 'timeout': {
                 const durationMs = PANEL_ACTIONS.timeout.defaultMinutes * 60 * 1000;
                 const expiresAt = new Date(Date.now() + durationMs);
                 await targetMember.timeout(durationMs, reasonLine);
                 return mod.buildStarryLogEmbed({
-                    title: 'Member Timed Out', emoji: '⏰', color: '#ED4245',
+                    title: 'Member Timed Out', color: '#ED4245',
                     target: targetUser, moderator, reason,
                     duration: mod.formatWickDuration(PANEL_ACTIONS.timeout.defaultMinutes),
-                    expiresAt, caseId, guild
+                    expiresAt, caseId, guild, emojis
                 });
             }
             case 'warn':
                 await targetUser.send(`⚠️ You were warned in **${guild.name}** for: ${reason}`).catch(() => null);
                 return mod.buildStarryLogEmbed({
-                    title: 'Member Warned', emoji: '⚠️', color: '#FEE75C',
-                    target: targetUser, moderator, reason, caseId, guild
+                    title: 'Member Warned', color: '#FEE75C',
+                    target: targetUser, moderator, reason, caseId, guild, emojis
                 });
             default:
                 throw new Error(`Unknown panel action: ${action}`);
@@ -163,6 +164,7 @@ async function handlePanelButton(interaction) {
     const spec = panelActionSpec(action);
     if (!spec) return false;
     const { guild, member, user, client } = interaction;
+    const emojis = await ensureModerationEmojis(guild);
 
     if (!guild || !member) {
         await interaction.reply({ embeds: [buildPanelDenyEmbed('❌ The moderation panel only works inside a server.')], ephemeral: true }).catch(() => {});
@@ -202,7 +204,7 @@ async function handlePanelButton(interaction) {
         // Warn is non-destructive: execute immediately, Wick-style log embed.
         await interaction.deferReply({ ephemeral: true }).catch(() => {});
         try {
-            const logEmbed = await executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator: user, guild });
+            const logEmbed = await executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator: user, guild, emojis });
             const logChannel = typeof client.getLogChannel === 'function' ? await client.getLogChannel(guild, 'moderate').catch(() => null) : null;
             if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
             await interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles, components: [] }).catch(() => {});
@@ -214,7 +216,7 @@ async function handlePanelButton(interaction) {
     }
 
     // Wick-style confirmation for destructive actions.
-    const confirmEmbed = mod.buildWickConfirmEmbed({ action, target: targetUser, moderator: user, reason, caseId, guild });
+    const confirmEmbed = mod.buildWickConfirmEmbed({ action, target: targetUser, moderator: user, reason, caseId, guild, emojis });
     await interaction.reply({
         embeds: [confirmEmbed],
         files: confirmEmbed.iconFiles,
@@ -224,7 +226,7 @@ async function handlePanelButton(interaction) {
 
     const verdict = await collectPanelVerdict(interaction, { caseId, action, moderatorId: user.id });
     if (verdict !== 'save') {
-        const outcomeEmbed = mod.buildWickOutcomeEmbed({ action, verdict, target: targetUser, moderator: user, reason, caseId, guild });
+        const outcomeEmbed = mod.buildWickOutcomeEmbed({ action, verdict, target: targetUser, moderator: user, reason, caseId, guild, emojis });
         await interaction.editReply({
             embeds: [outcomeEmbed],
             files: outcomeEmbed.iconFiles,
@@ -234,7 +236,7 @@ async function handlePanelButton(interaction) {
     }
 
     try {
-        const logEmbed = await executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator: user, guild });
+        const logEmbed = await executePanelAction({ interaction, action, targetId, targetUser, targetMember, reason, caseId, moderator: user, guild, emojis });
         const logChannel = typeof client.getLogChannel === 'function' ? await client.getLogChannel(guild, 'moderate').catch(() => null) : null;
         if (logChannel) await logChannel.send({ embeds: [logEmbed], files: logEmbed.iconFiles }).catch(() => {});
         await interaction.editReply({ embeds: [logEmbed], files: logEmbed.iconFiles, components: [] }).catch(() => {});
