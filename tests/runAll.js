@@ -26,6 +26,7 @@ const suites = [
   ['Spotify token encryption', '--test', 'tests/spotifyTokenCrypto.test.js'],
   ['Spotify OAuth redirect URI', '--test', 'tests/spotifyOAuthRedirect.test.js'],
   ['Verification', 'tests/verification.test.js'],
+  ['AI channel access', '--test', 'tests/aiChannelAccess.test.js'],
   ['Music player resolver', 'tests/musicPlayerResolver.test.js'],
   ['Music playback lifecycle', '--test', 'tests/musicPlaybackLifecycle.test.js'],
   ['Interactive module control panel', '--test', 'tests/moduleControlPanel.test.js'],
