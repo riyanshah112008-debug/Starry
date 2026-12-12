@@ -64,7 +64,7 @@ async function executePanelAction({ interaction, action, targetId, targetUser, t
             case 'ban':
                 await guild.members.ban(targetId, { reason: reasonLine });
                 return mod.buildStarryLogEmbed({
-                    title: 'Member Banned', emoji: '🔨', color: '#ED4245',
+                    title: 'Member Banned', emoji: '', color: '#F59A45',
                     target: targetUser, moderator, reason, caseId, guild
                 });
             case 'kick':
