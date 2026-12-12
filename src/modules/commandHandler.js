@@ -27,7 +27,6 @@ const { buildBirthdayFilter } = require('../utils/discordSnowflake');
 const { registerInteractionHandler } = require('../utils/interactionHandler');
 const { isExecutableCommand } = require('../utils/prefixCommandGuard');
 const { installStarryDiscordUi } = require('../utils/starryDiscordUi');
-const { installStarryDiscordUi } = require('../utils/starryDiscordUi');
 
 // Guild Prefix In-Memory Cache
 const guildPrefixCache = new Map();
