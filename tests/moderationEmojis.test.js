@@ -33,11 +33,11 @@ const {
     const emojis = await ensureModerationEmojis(guild);
     assert.equal(fetchCalls, 1);
     assert.equal(createCalls, 0);
-    assert.equal(emojis.user, '<:starry_user_info:100000000000000043>');
-    assert.equal(emojis.moderator, '<:starry_security:100000000000000044>');
-    assert.equal(emojis.reason, '<:starry_edit:100000000000000045>');
+    assert.equal(emojis.user, '<:starry_user_info:100000000000000041>');
+    assert.equal(emojis.moderator, '<:starry_security:100000000000000042>');
+    assert.equal(emojis.reason, '<:starry_edit:100000000000000043>');
     assert.equal(emojiToken(emojis, 'ban'), '<:starry_ban:100000000000000000>');
-    assert.equal(formatEmojiLabel(emojis, 'user', 'User'), '<:starry_user_info:100000000000000043> User');
+    assert.equal(formatEmojiLabel(emojis, 'user', 'User'), '<:starry_user_info:100000000000000041> User');
     assert.equal(EMOJI_SPECS.filter(spec => spec.name.startsWith('starry_')).length, 40);
     assert.equal(emojiToken(emojis, 'magic'), '<:starry_magic:100000000000000039>');
     assert.equal(emojiToken(emojis, 'preview'), '<:preview:100000000000000040>');
