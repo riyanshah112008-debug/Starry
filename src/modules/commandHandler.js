@@ -26,7 +26,7 @@ const User = require('../models/User');
 const { buildBirthdayFilter } = require('../utils/discordSnowflake');
 const { registerInteractionHandler } = require('../utils/interactionHandler');
 const { isExecutableCommand } = require('../utils/prefixCommandGuard');
-const { installGuildEmojiPolicy } = require('../utils/starryEmbedEmojis');
+const { installStarryDiscordUi } = require('../utils/starryDiscordUi');
 const { installStarryDiscordUi } = require('../utils/starryDiscordUi');
 
 // Guild Prefix In-Memory Cache
@@ -305,11 +305,11 @@ class CommandRegistry {
 
     registerPrefixDispatcher(client) {
         if (!client || client._starryPrefixDispatcherAttached) return;
+        installStarryDiscordUi(client);
         client._starryPrefixDispatcherAttached = true;
 
         client.on(Events.MessageCreate, async (message) => {
             if (!message || message.author?.bot || !message.content) return;
-            if (message.guild) installGuildEmojiPolicy(message.guild);
 
             // Instant in-memory check to discard rapid re-delivery within the same process
             if (executedMessageIds.has(message.id)) return;
