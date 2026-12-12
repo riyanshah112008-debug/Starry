@@ -144,6 +144,16 @@ class CommandContext {
             payload = localizePayload(payload, this.lang);
         }
 
+        // Normalize every command-context embed and component to server-owned Starry emoji IDs.
+        if (this.guild && payload && typeof payload === 'object') {
+            try {
+                const { decorateStarryPayload } = require('./starryEmbedEmojis');
+                payload = await decorateStarryPayload(payload, this.guild);
+            } catch (error) {
+                console.warn('[Starry Emojis] Payload normalization skipped:', error?.name || 'Error');
+            }
+        }
+
         // Automatic Server Embed Theme Visuality Application
         if (this.guildId && payload.embeds && Array.isArray(payload.embeds)) {
             try {
@@ -227,6 +237,9 @@ class CommandContext {
         if (this.lang && this.lang !== 'en') {
             payload = localizePayload(payload, this.lang);
         }
+        if (this.guild && payload && typeof payload === 'object') {
+            try { payload = await require('./starryEmbedEmojis').decorateStarryPayload(payload, this.guild); } catch (_) {}
+        }
 
         if (this.isSlash) {
             this.replyMessage = await this.source.editReply(payload).catch(() => null);
@@ -248,6 +261,9 @@ class CommandContext {
         if (this.lang && this.lang !== 'en') {
             payload = localizePayload(payload, this.lang);
         }
+        if (this.guild && payload && typeof payload === 'object') {
+            try { payload = await require('./starryEmbedEmojis').decorateStarryPayload(payload, this.guild); } catch (_) {}
+        }
 
         if (this.isSlash) {
             return await this.source.followUp(payload).catch(() => null);
@@ -266,6 +282,9 @@ class CommandContext {
         }
         if (this.lang && this.lang !== 'en') {
             payload = localizePayload(payload, this.lang);
+        }
+        if (this.guild && payload && typeof payload === 'object') {
+            try { payload = await require('./starryEmbedEmojis').decorateStarryPayload(payload, this.guild); } catch (_) {}
         }
         if (this.channel) {
             return await this.channel.send(payload).catch(() => null);
