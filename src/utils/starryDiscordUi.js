@@ -105,7 +105,7 @@ function sanitizeEmbed(embed, emojis) {
     // The main card icon comes from its title/description only. Field labels
     // are mapped independently below, so "Host" or "Duration" cannot override
     // a giveaway/music/security card's primary feature icon.
-    const key = inferStarryEmojiKey(originalTitle + ' ' + originalDescription);
+    const key = inferStarryEmojiKey(originalTitle, inferStarryEmojiKey(originalDescription));
 
     ['title', 'description'].forEach(function (field) {
         if (typeof data[field] === 'string') setEmbedText(embed, data, field, stripDiscordEmoji(data[field]));
