@@ -26,7 +26,7 @@ const PANEL_ACTIONS = Object.freeze({
 
 const PANEL_ID_PATTERN = /^mp_(warn|timeout|kick|ban)_(\d{17,20})$/;
 
-const PANEL_CONFIRM_TIMEOUT_MS = 60000;
+const PANEL_CONFIRM_TIMEOUT_MS = 5 * 60 * 1000;
 
 function parsePanelButtonId(customId) {
     const match = PANEL_ID_PATTERN.exec(String(customId || '').trim());
