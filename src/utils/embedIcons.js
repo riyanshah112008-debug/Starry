@@ -28,7 +28,7 @@ const iconRoot = path.join(__dirname, '..', '..', 'assets', 'icons');
 const customEmojiPackPath = path.join(iconRoot, 'custom-png', 'starry_emojis_ultra.zip');
 let customPngCache = new Map();
 try {
-    customPngCache = loadCustomEmojiPngs(customEmojiPackPath);
+    customPngCache = loadCustomEmojiPngs(fs.readFileSync(customEmojiPackPath));
 } catch (error) {
     console.warn(`[Starry Icons] Custom PNG pack unavailable; using legacy SVG icons: ${error?.message || error}`);
 }
