@@ -52,7 +52,7 @@ function applyEmbedIcon(embed, iconName) {
         }
     } catch (_) {}
     embed.iconFiles = [];
-    return embed;
+    return sanitizeModerationEmbed(embed);
 }
 
 // Extracts human moderator if action was performed via automated bot
@@ -748,7 +748,7 @@ module.exports = {
                         new ButtonBuilder().setCustomId(`mp_ban_${targetUser.id}`).setLabel('Ban').setStyle(ButtonStyle.Danger)
                     );
 
-                    return interaction.editReply({ embeds: [embed], components: [row] });
+                    return interaction.editReply({ embeds: [sanitizeModerationEmbed(embed)], components: [row] });
                 }
 
                 case 'lockdown': {
