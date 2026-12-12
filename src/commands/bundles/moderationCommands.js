@@ -133,14 +133,14 @@ const commands = [
         aliases: ['ub'],
         category: 'Moderation',
         description: 'Unban a user by their User ID.',
-        usage: ',unban <User ID> [reason]',
+        usage: ',unban <@user / User ID> [reason]',
         permissions: [PermissionFlagsBits.BanMembers],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.BanMembers) && !config.BOT_OWNERS.includes(ctx.user.id)) {
                 return ctx.reply('❌ You need **Ban Members** permission to use this command.');
             }
             const userId = getTargetUserId(ctx, 0);
-            if (!userId) return ctx.reply('❌ Provide the User ID to unban: `,unban 123456789012345678`');
+            if (!userId) return ctx.reply('❌ Mention the user or provide their User ID: `,unban @user` or `,unban 123456789012345678`');
 
             const reason = ctx.args.slice(1).join(' ') || 'No reason provided';
             const targetUser = await ctx.client.users.fetch(userId).catch(() => null);
@@ -298,7 +298,7 @@ const commands = [
         aliases: ['timeout', 'tempmute', 'm'],
         category: 'Moderation',
         description: 'Timeout/mute a member for a duration (e.g. 10m, 1h, 1d).',
-        usage: ',mute <@user> [duration] [reason]',
+        usage: ',mute <@user / User ID> [duration] [reason]',
         permissions: [PermissionFlagsBits.ModerateMembers],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.ModerateMembers) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -323,7 +323,7 @@ const commands = [
         aliases: ['untimeout', 'um'],
         category: 'Moderation',
         description: 'Remove timeout/mute from a member.',
-        usage: ',unmute <@user>',
+        usage: ',unmute <@user / User ID>',
         permissions: [PermissionFlagsBits.ModerateMembers],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.ModerateMembers) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -342,7 +342,7 @@ const commands = [
         aliases: ['w'],
         category: 'Moderation',
         description: 'Issue an official warning to a user.',
-        usage: ',warn <@user> <reason>',
+        usage: ',warn <@user / User ID> <reason>',
         permissions: [PermissionFlagsBits.ModerateMembers],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.ModerateMembers) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -370,7 +370,7 @@ const commands = [
         aliases: ['warns'],
         category: 'Moderation',
         description: 'View active warnings for a user.',
-        usage: ',warnings <@user>',
+        usage: ',warnings <@user / User ID>',
         async execute(ctx) {
             const { user: targetUser } = await resolveTarget(ctx, 0);
             const target = targetUser || ctx.user;
@@ -396,7 +396,7 @@ const commands = [
         aliases: ['resetwarns', 'cw'],
         category: 'Moderation',
         description: 'Clear all active warnings for a user.',
-        usage: ',clearwarns <@user>',
+        usage: ',clearwarns <@user / User ID>',
         permissions: [PermissionFlagsBits.ModerateMembers],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.ModerateMembers) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -416,7 +416,7 @@ const commands = [
         aliases: ['removewarn'],
         category: 'Moderation',
         description: 'Delete a single warning by its ID.',
-        usage: ',delwarn <@user> <warnID>',
+        usage: ',delwarn <@user / User ID> <warnID>',
         permissions: [PermissionFlagsBits.ModerateMembers],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.ModerateMembers) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -464,7 +464,7 @@ const commands = [
         aliases: ['clearuser'],
         category: 'Moderation',
         description: 'Delete recent messages from a specific user.',
-        usage: ',purgeuser <@user> [amount]',
+        usage: ',purgeuser <@user / User ID> [amount]',
         permissions: [PermissionFlagsBits.ManageMessages],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.ManageMessages) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -693,7 +693,7 @@ const commands = [
         aliases: ['nick', 'nickname'],
         category: 'Moderation',
         description: 'Change or reset a member\'s nickname.',
-        usage: ',setnick <@user> [new nickname]',
+        usage: ',setnick <@user / User ID> [new nickname]',
         permissions: [PermissionFlagsBits.ManageNicknames],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.ManageNicknames) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -735,7 +735,7 @@ const commands = [
         aliases: ['roleadd', 'giverole'],
         category: 'Moderation',
         description: 'Add a role to a member.',
-        usage: ',addrole <@user> <@role / role name>',
+        usage: ',addrole <@user / User ID> <@role / role name>',
         permissions: [PermissionFlagsBits.ManageRoles],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.ManageRoles) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -759,7 +759,7 @@ const commands = [
         aliases: ['roledel', 'takerole'],
         category: 'Moderation',
         description: 'Remove a role from a member.',
-        usage: ',removerole <@user> <@role / role name>',
+        usage: ',removerole <@user / User ID> <@role / role name>',
         permissions: [PermissionFlagsBits.ManageRoles],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.ManageRoles) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -815,7 +815,7 @@ const commands = [
         aliases: ['voicedisconnect'],
         category: 'Moderation',
         description: 'Disconnect a user from their voice channel.',
-        usage: ',vckick <@user>',
+        usage: ',vckick <@user / User ID>',
         permissions: [PermissionFlagsBits.MoveMembers],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.MoveMembers) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -834,7 +834,7 @@ const commands = [
         aliases: ['voicemute'],
         category: 'Moderation',
         description: 'Server-mute a member in voice channels.',
-        usage: ',vcmute <@user>',
+        usage: ',vcmute <@user / User ID>',
         permissions: [PermissionFlagsBits.MuteMembers],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.MuteMembers) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -853,7 +853,7 @@ const commands = [
         aliases: ['voiceunmute'],
         category: 'Moderation',
         description: 'Server-unmute a member in voice channels.',
-        usage: ',vcunmute <@user>',
+        usage: ',vcunmute <@user / User ID>',
         permissions: [PermissionFlagsBits.MuteMembers],
         async execute(ctx) {
             if (!ctx.member.permissions.has(PermissionFlagsBits.MuteMembers) && !config.BOT_OWNERS.includes(ctx.user.id)) {
@@ -1424,7 +1424,7 @@ const commands = [
         aliases: ['cases', 'modlogs', 'casehistory'],
         category: 'Moderation',
         description: 'List recent moderation cases in the server or filter by @moderator or @user.',
-        usage: ',modcases [@user | @moderator]',
+        usage: ',modcases [@user / User ID | @moderator / User ID]',
         async execute(ctx) {
             const query = { guildId: ctx.guild.id };
 
