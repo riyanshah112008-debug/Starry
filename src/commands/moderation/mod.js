@@ -115,14 +115,14 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
     }
 
     const modValue = parseModeratorDisplay(moderator, reason, guild);
-    embed.addFields({ name: 'Moderator', value: modValue, inline: false });
+    embed.addFields({ name: '🛡️ Moderator', value: modValue, inline: false });
 
     if (caseId) {
         embed.addFields({ name: 'Case ID', value: `\`#${caseId}\``, inline: true });
     }
 
     if (duration) {
-        embed.addFields({ name: 'Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: '⏱️ Duration', value: `\`${duration}\``, inline: true });
     }
 
     if (expiresAt) {
@@ -131,7 +131,7 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
     }
 
     if (reason) {
-        embed.addFields({ name: 'Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
     }
 
     if (extraFields.length > 0) {
@@ -158,7 +158,7 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
 // Save button and a red Cancel button; only the commanding moderator may
 // press them and unanswered panels expire after 60 seconds.
 // ==========================================
-const WICK_CONFIRM_TIMEOUT_MS = 60000;
+const WICK_CONFIRM_TIMEOUT_MS = 5 * 60 * 1000;
 
 const WICK_ACTIONS = {
     ban: { label: 'Member Ban', pastTitle: 'Member Banned', icon: 'ban' },
@@ -187,25 +187,27 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
     const spec = getWickAction(action);
 
     const embed = new EmbedBuilder()
+        .setColor('#F28C28')
         .setAuthor({ name: `${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
 
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: 'User', value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
+        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
     }
     if (moderator) {
-        embed.addFields({ name: 'Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
     }
     if (duration) {
         embed.addFields({ name: 'Duration', value: `\`${duration}\``, inline: true });
     }
     if (reason) {
-        embed.addFields({ name: 'Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
     }
 
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    return applyEmbedIcon(embed, spec.icon);
+    embed.iconFiles = [];
+    return embed;
 }
 
 function buildWickConfirmComponents(caseId, action) {
@@ -249,7 +251,7 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
     const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: 'User', value: `<@${target.id}> (\`${tag}\`)`, inline: false });
+        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)`, inline: false });
     }
     if (moderator) {
         embed.addFields({ name: 'Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
@@ -261,7 +263,8 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
     embed.setTimestamp();
     // Keep the action icon for all outcomes; the embed colour communicates
     // whether the action succeeded, was cancelled, or expired.
-    return applyEmbedIcon(embed, spec.icon);
+    embed.iconFiles = [];
+    return embed;
 }
 
 // Fully synchronous: every spawned promise carries its own .catch, so no
