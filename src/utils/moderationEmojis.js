@@ -13,7 +13,6 @@ const EMOJI_SPECS = Object.freeze([
     Object.freeze({ key: 'unban', name: 'unban' })
 ]);
 
-const guildEmojiCache = new Map();
 const guildEmojiJobs = new Map();
 const EMPTY_EMOJIS = Object.freeze({});
 
@@ -37,7 +36,6 @@ function formatEmojiLabel(emojis, key, label) {
 
 async function ensureModerationEmojis(guild) {
     if (!guild || !guild.id || !guild.emojis) return EMPTY_EMOJIS;
-    if (guildEmojiCache.has(guild.id)) return guildEmojiCache.get(guild.id);
     if (guildEmojiJobs.has(guild.id)) return guildEmojiJobs.get(guild.id);
 
     const job = (async () => {
@@ -57,11 +55,9 @@ async function ensureModerationEmojis(guild) {
         }
 
         const result = Object.freeze({ ...emojiMap });
-        guildEmojiCache.set(guild.id, result);
         return result;
     })().catch(error => {
         console.warn('[Starry Moderation Emojis] Could not read server emoji IDs:', error?.name || 'Error');
-        guildEmojiCache.set(guild.id, EMPTY_EMOJIS);
         return EMPTY_EMOJIS;
     }).finally(() => {
         guildEmojiJobs.delete(guild.id);
