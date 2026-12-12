@@ -1,8 +1,8 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
-const { EMOJI_SPECS } = require('../src/utils/moderationEmojis');
-const { sanitizeStarryPayload, stripDiscordEmoji, installStarryDiscordUi } = require('../src/utils/starryDiscordUi');
+const { EMOJI_SPECS, ensureModerationEmojis, emojiToken } = require('../src/utils/moderationEmojis');
+const { sanitizeStarryPayload, stripDiscordEmoji, installStarryDiscordUi, inferStarryEmojiKey } = require('../src/utils/starryDiscordUi');
 const { EventEmitter } = require('node:events');
 
 const byName = new Map();
@@ -38,6 +38,9 @@ const guild = {
         ])
     );
 
+    assert.equal(inferStarryEmojiKey('🎁 Giveaway Created'), 'giveaway');
+    const resolvedEmojiMap = await ensureModerationEmojis(guild);
+    assert.match(emojiToken(resolvedEmojiMap, 'giveaway'), /^<:starry_giveaway:/);
     await sanitizeStarryPayload({ embeds: [embed], components: [row, select] }, guild);
     const data = embed.toJSON();
     assert.ok(data.title.startsWith('<:starry_giveaway:'));
