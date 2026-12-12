@@ -50,7 +50,7 @@ const moderator = { id: '111', tag: 'mod#1' };
 const confirmEmbed = buildConfirmEmbed({ action: 'ban', target, moderator, reason: 'rule breaking', caseId: 7 });
 const confirmData = confirmEmbed.data;
 assert.equal(confirmData.author.name, 'Member Ban Confirmation');
-assert.equal(confirmData.color, 0xF28C28, 'pending confirmation uses the Starry orange accent');
+assert.equal(confirmData.color, Number.parseInt('F28C28', 16), 'pending confirmation uses the Starry orange accent');
 assert.equal(confirmData.thumbnail, undefined, 'confirmation should not display a large action image');
 assert.ok(confirmData.fields.some(f => f.name === '👤 User'));
 assert.ok(confirmData.fields.some(f => f.name === '🛡️ Moderator'));
