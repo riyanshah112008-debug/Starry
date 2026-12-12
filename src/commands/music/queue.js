@@ -11,6 +11,7 @@ const {
     ComponentType 
 } = require('discord.js');
 const { StarryAudioEngine } = require('../../utils/nativeAudioEngine');
+const { decorateStarryEmbed } = require('../../utils/starryEmbedEmojis');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -146,8 +147,9 @@ module.exports = {
         };
 
         // Send initial Queue Message
+        const initialQueueEmbed = await decorateStarryEmbed(generateEmbed(currentPage), interaction.guild, 'music');
         const message = await interaction.editReply({ 
-            embeds: [generateEmbed(currentPage)], 
+            embeds: [initialQueueEmbed], 
             components: getComponents(currentPage) 
         });
 
