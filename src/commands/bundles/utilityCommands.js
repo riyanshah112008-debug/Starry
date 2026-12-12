@@ -249,6 +249,7 @@ const components = createHelpComponents();
                 )
                 .setFooter({ text: 'Admins & Staff Only • Prefix: ,' })
                 .setTimestamp();
+            await decorateStarryEmbed(embed, ctx.guild, 'security');
             return ctx.reply({ embeds: [embed] });
         }
     },
@@ -317,6 +318,7 @@ const components = createHelpComponents();
                 .setFooter({ text: 'Starry Multi-Bot Architecture' })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'features');
             return ctx.reply({ embeds: [embed] });
         }
     },
@@ -355,6 +357,7 @@ const components = createHelpComponents();
                 .setFooter({ text: 'Starry Server Information • Prefix: ,' })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, guild, 'manage-server');
             return ctx.reply({ embeds: [embed] });
         }
     },
@@ -391,6 +394,7 @@ const components = createHelpComponents();
                 .setFooter({ text: 'Starry User Lookup • Prefix: ,' })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'user-info');
             return ctx.reply({ embeds: [embed] });
         }
     },
@@ -422,6 +426,7 @@ const components = createHelpComponents();
                 new ButtonBuilder().setLabel('Open in Browser').setStyle(ButtonStyle.Link).setURL(avatarUrl)
             );
 
+            await decorateStarryEmbed(embed, ctx.guild, 'media');
             return ctx.reply({ embeds: [embed], components: [row] });
         }
     },
@@ -450,6 +455,7 @@ const components = createHelpComponents();
                 .setFooter({ text: 'Starry Utility • Prefix: ,' })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'media');
             return ctx.reply({ embeds: [embed] });
         }
     },
@@ -1293,6 +1299,7 @@ const components = createHelpComponents();
                     .setDescription('The Nitro sniffer is active and watching! Whenever someone drops a `discord.gift` link in any channel, the bot will automatically detect who claimed it and measure the exact speed.')
                     .setFooter({ text: 'Active Real-Time Monitoring • Prefix: ,' })
                     .setTimestamp();
+                await decorateStarryEmbed(emptyEmbed, ctx.guild, 'gift');
                 return ctx.reply({ embeds: [emptyEmbed] });
             }
 
@@ -1313,6 +1320,7 @@ const components = createHelpComponents();
                 .setFooter({ text: 'Supreme Nitro Claim & Sniffing Tracker Engine' })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'gift');
             return ctx.reply({ embeds: [embed] });
         }
     },
