@@ -54,6 +54,8 @@ const EMOJI_SPECS = Object.freeze([
 ]);
 
 const guildEmojiJobs = new Map();
+const guildEmojiCache = new Map();
+const EMOJI_CACHE_TTL_MS = 5 * 60 * 1000;
 const EMPTY_EMOJIS = Object.freeze({});
 
 function findEmoji(collection, name) {
@@ -74,8 +76,33 @@ function formatEmojiLabel(emojis, key, label) {
     return token ? `${token} ${label}` : label;
 }
 
+function buildEmojiMap(collection, fallbackCollection) {
+    const emojiMap = Object.create(null);
+    for (const spec of EMOJI_SPECS) {
+        const emoji = findEmoji(collection, spec.name) || findEmoji(fallbackCollection, spec.name);
+        if (emoji && emoji.id && emoji.name) {
+            emojiMap[spec.key] = `<:${emoji.name}:${emoji.id}>`;
+        }
+    }
+    return Object.freeze({ ...emojiMap });
+}
+
+function getCachedModerationEmojis(guild) {
+    if (!guild || !guild.id || !guild.emojis) return EMPTY_EMOJIS;
+    const cached = guildEmojiCache.get(guild.id);
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
+    const value = buildEmojiMap(guild.emojis.cache, guild.emojis.cache);
+    guildEmojiCache.set(guild.id, {
+        value,
+        expiresAt: Date.now() + (Object.keys(value).length ? EMOJI_CACHE_TTL_MS : 15_000)
+    });
+    return value;
+}
+
 async function ensureModerationEmojis(guild) {
     if (!guild || !guild.id || !guild.emojis) return EMPTY_EMOJIS;
+    const cached = guildEmojiCache.get(guild.id);
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
     if (guildEmojiJobs.has(guild.id)) return guildEmojiJobs.get(guild.id);
 
     const job = (async () => {
@@ -85,19 +112,14 @@ async function ensureModerationEmojis(guild) {
         } catch (_) {
             // Use the local cache if Discord's emoji-list request is unavailable.
         }
-
-        const emojiMap = Object.create(null);
-        for (const spec of EMOJI_SPECS) {
-            const emoji = findEmoji(collection, spec.name) || findEmoji(guild.emojis.cache, spec.name);
-            if (emoji && emoji.id && emoji.name) {
-                emojiMap[spec.key] = `<:${emoji.name}:${emoji.id}>`;
-            }
-        }
-
-        return Object.freeze({ ...emojiMap });
+        const result = buildEmojiMap(collection, guild.emojis.cache);
+        guildEmojiCache.set(guild.id, { value: result, expiresAt: Date.now() + EMOJI_CACHE_TTL_MS });
+        return result;
     })().catch(error => {
         console.warn('[Starry Emojis] Could not read server emoji IDs:', error?.name || 'Error');
-        return EMPTY_EMOJIS;
+        const fallback = getCachedModerationEmojis(guild);
+        guildEmojiCache.set(guild.id, { value: fallback, expiresAt: Date.now() + 30_000 });
+        return fallback;
     }).finally(() => {
         guildEmojiJobs.delete(guild.id);
     });
@@ -109,6 +131,7 @@ async function ensureModerationEmojis(guild) {
 module.exports = {
     EMOJI_SPECS,
     ensureModerationEmojis,
+    getCachedModerationEmojis,
     emojiToken,
     formatEmojiLabel
 };
