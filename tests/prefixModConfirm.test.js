@@ -53,9 +53,9 @@ assert.ok(confirmData.fields.some(f => f.name === '🛡️ Moderator'));
 assert.ok(confirmData.fields.some(f => f.value.includes('rule breaking')));
 
 const yesEmbed = buildOutcomeEmbed({ action: 'kick', verdict: 'yes', target, moderator, reason: 'r', caseId: 7 });
-assert.equal(yesEmbed.data.author.name, '👟 Member Kicked');
+assert.equal(yesEmbed.data.author.name, '👞 Member Kicked');  // unified Starry kick emoji (same as slash side)
 const noEmbed = buildOutcomeEmbed({ action: 'kick', verdict: 'no', target, moderator, reason: 'r', caseId: 7 });
-assert.equal(noEmbed.data.author.name, '❌ Member Kick Cancelled');
+assert.equal(noEmbed.data.author.name, '🚫 Member Kick Cancelled');  // unified Starry cancelled emoji (same as slash side)
 const expiredEmbed = buildOutcomeEmbed({ action: 'unban', verdict: 'expired', target, moderator, reason: 'r', caseId: 7 });
 assert.match(expiredEmbed.data.author.name, /Expired/);
 assert.throws(() => buildOutcomeEmbed({ action: 'ban', verdict: 'maybe' }), /Unknown confirmation verdict/);

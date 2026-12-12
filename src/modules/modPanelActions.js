@@ -14,6 +14,7 @@ const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const { randomInt } = require('node:crypto');
 
 const mod = require('../commands/moderation/mod');
+const { starryEmoji } = require('../utils/starryEmojis');
 
 const BOT_OWNERS = mod.BOT_OWNERS || [];
 
@@ -37,7 +38,7 @@ function parsePanelButtonId(customId) {
 function buildPanelDenyEmbed(reason) {
     return new EmbedBuilder()
         .setColor('#ED4245')
-        .setAuthor({ name: '🛡️ Moderation Panel' })
+        .setAuthor({ name: `${starryEmoji('moderator')} Moderation Panel` })
         .setDescription(reason);
 }
 

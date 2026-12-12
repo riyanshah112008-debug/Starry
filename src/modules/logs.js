@@ -13,6 +13,9 @@ const {
 } = require('discord.js');
 const mongoose = require('mongoose');
 
+const { hasIcon, iconAttachment } = require('../utils/embedIcons');
+const { starryEmoji } = require('../utils/starryEmojis');
+
 const logSettingsSchema = new mongoose.Schema({
     guildId: { type: String, required: true, unique: true },
     logChannel: { type: String, default: null }
@@ -30,6 +33,49 @@ const setLogsCommand = new SlashCommandBuilder()
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator);
 
 const safeIcon = (url) => (url ? String(url) : undefined);
+
+// Starry icon pack: audit-log titles map to their custom icon beside the title.
+const LOG_ICONS = {
+    'Member Joined': 'verify',
+    'Member Left': 'manage-user',
+    'Member Granted Role(s)': 'manage-roles',
+    'Member Removed Role(s)': 'manage-roles',
+    'Member Nickname Changed': 'edit',
+    'Member Timed Out': 'timeout',
+    'Joined Voice Channel': 'music',
+    'Left Voice Channel': 'music',
+    'Moved Voice Channel': 'music',
+    'Member Warned': 'warn',
+    'Message Deleted': 'delete',
+    'Message Edited': 'edit',
+    'Bulk Messages Purged': 'delete',
+    'Invite Code Created': 'security',
+    'Invite Revoked / Expired': 'security',
+    'Channel Created': 'manage-server',
+    'Channel Deleted': 'manage-server',
+    'Member Banned': 'ban',
+    'Member Unbanned': 'unban'
+};
+
+// Attaches the matching Starry icon as the small embed-author icon beside
+// the title and exposes the attachment on `embed.iconFiles` so every send
+// site can pass `files: embed.iconFiles`. Embeds without a matching icon
+// carry an empty array, so `files: embed.iconFiles` is always safe.
+function applyEmbedIcon(embed, iconName) {
+    try {
+        if (iconName && hasIcon(iconName)) {
+            const attachment = iconAttachment(iconName);
+            const author = embed.data.author;
+            if (author && author.name) {
+                embed.setAuthor({ name: author.name, url: author.url, iconURL: `attachment://${attachment.name}` });
+                embed.iconFiles = [attachment];
+            }
+            return embed;
+        }
+    } catch (_) {}
+    embed.iconFiles = [];
+    return embed;
+}
 
 function parseModeratorDisplay(moderator, reason, guild) {
     if (!moderator) return '`Audit Log / Discord UI`';
@@ -84,24 +130,24 @@ function formatStarryLogEmbed({ title, emoji, color, target, moderator, reason, 
     if (target) {
         const targetTag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
         const targetId = target.id || 'N/A';
-        embed.addFields({ name: '👤 Target User', value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
+        embed.addFields({ name: `${starryEmoji('user')} Target User`, value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
     }
 
     const modValue = parseModeratorDisplay(moderator, reason, guild);
-    embed.addFields({ name: '🛡️ Moderator', value: modValue, inline: false });
+    embed.addFields({ name: `${starryEmoji('moderator')} Moderator`, value: modValue, inline: false });
 
     if (duration) {
-        embed.addFields({ name: '⏳ Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: `${starryEmoji('duration')} Duration`, value: `\`${duration}\``, inline: true });
     }
 
     if (expiresAt) {
         const timestamp = Math.floor(new Date(expiresAt).getTime() / 1000);
-        embed.addFields({ name: '⏰ Until', value: `<t:${timestamp}:F> (<t:${timestamp}:R>)`, inline: true });
+        embed.addFields({ name: `${starryEmoji('until')} Until`, value: `<t:${timestamp}:F> (<t:${timestamp}:R>)`, inline: true });
     }
 
     if (reason) {
         const safeReason = String(reason).length > 1000 ? String(reason).slice(0, 995) + '...' : reason;
-        embed.addFields({ name: '📝 Reason', value: `>>> ${safeReason}`, inline: false });
+        embed.addFields({ name: `${starryEmoji('reason')} Reason`, value: `>>> ${safeReason}`, inline: false });
     }
 
     if (extraFields.length > 0) {
@@ -119,7 +165,9 @@ function formatStarryLogEmbed({ title, emoji, color, target, moderator, reason, 
     });
     embed.setTimestamp();
 
-    return embed;
+    // Every audit-log embed carries its feature icon; unknown titles fall
+    // back to the generic logs icon so none render bare.
+    return applyEmbedIcon(embed, LOG_ICONS[title] || 'logs');
 }
 
 module.exports = (client) => {
@@ -170,7 +218,7 @@ module.exports = (client) => {
             .setDescription(`Fallback audit logs will now be saved and sent to ${channel}.`)
             .setFooter({ text: 'Starry MongoDB Logger' });
 
-        return interaction.editReply({ embeds: [embed] });
+        return interaction.editReply({ embeds: [embed], files: embed.iconFiles || [] });
     }
 
     registerInteractionHandler(client, 'logs:1', async (interaction) => {
@@ -185,7 +233,7 @@ module.exports = (client) => {
         const createdTimestamp = Math.floor(member.user.createdTimestamp / 1000);
         const embed = formatStarryLogEmbed({
             title: 'Member Joined',
-            emoji: '📥',
+            emoji: starryEmoji('user'),
             color: '#2ECC71',
             target: member.user,
             extraFields: [
@@ -195,7 +243,7 @@ module.exports = (client) => {
             guild: member.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
     });
 
     client.on(Events.GuildMemberRemove, async (member) => {
@@ -204,7 +252,7 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Member Left',
-            emoji: '📤',
+            emoji: starryEmoji('user'),
             color: '#ED4245',
             target: member.user,
             extraFields: [
@@ -213,7 +261,7 @@ module.exports = (client) => {
             guild: member.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
     });
 
     client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
@@ -231,30 +279,30 @@ module.exports = (client) => {
             if (addedRoles.size > 0) {
                 const embed = formatStarryLogEmbed({
                     title: 'Member Granted Role(s)',
-                    emoji: '🛡️',
+                    emoji: starryEmoji('unlock'),
                     color: '#2ECC71',
                     target: newMember.user,
                     extraFields: [{ name: '➕ Added Role(s)', value: addedRoles.map(r => r.toString()).join(', '), inline: false }],
                     guild: newMember.guild
                 });
-                return roleChannel.send({ embeds: [embed] }).catch(() => {});
+                return roleChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
             } else {
                 const embed = formatStarryLogEmbed({
                     title: 'Member Removed Role(s)',
-                    emoji: '🛑',
+                    emoji: starryEmoji('lockdown'),
                     color: '#ED4245',
                     target: newMember.user,
                     extraFields: [{ name: '➖ Removed Role(s)', value: removedRoles.map(r => r.toString()).join(', '), inline: false }],
                     guild: newMember.guild
                 });
-                return roleChannel.send({ embeds: [embed] }).catch(() => {});
+                return roleChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
             }
         }
 
         if (oldMember.nickname !== newMember.nickname) {
             const embed = formatStarryLogEmbed({
                 title: 'Member Nickname Changed',
-                emoji: '🏷️',
+                emoji: starryEmoji('edit'),
                 color: '#5865F2',
                 target: newMember.user,
                 extraFields: [
@@ -264,7 +312,7 @@ module.exports = (client) => {
                 guild: newMember.guild
             });
 
-            return logChannel.send({ embeds: [embed] }).catch(() => {});
+            return logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
         }
 
         if (!oldMember.isCommunicationDisabled() && newMember.isCommunicationDisabled()) {
@@ -284,7 +332,7 @@ module.exports = (client) => {
 
             const embed = formatStarryLogEmbed({
                 title: 'Member Timed Out',
-                emoji: '⏰',
+                emoji: starryEmoji('timeout'),
                 color: '#ED4245',
                 target: newMember.user,
                 moderator: executor,
@@ -293,7 +341,7 @@ module.exports = (client) => {
                 guild: newMember.guild
             });
 
-            return modChannel.send({ embeds: [embed] }).catch(() => {});
+            return modChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
         }
     });
 
@@ -307,33 +355,33 @@ module.exports = (client) => {
         if (!oldState.channelId && newState.channelId) {
             const embed = formatStarryLogEmbed({
                 title: 'Joined Voice Channel',
-                emoji: '🔊',
+                emoji: starryEmoji('user'),
                 color: '#2ECC71',
                 target: user,
                 extraFields: [{ name: '🎙️ Voice Channel', value: `<#${newState.channelId}>`, inline: true }],
                 guild
             });
 
-            return logChannel.send({ embeds: [embed] }).catch(() => {});
+            return logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
         }
 
         if (oldState.channelId && !newState.channelId) {
             const embed = formatStarryLogEmbed({
                 title: 'Left Voice Channel',
-                emoji: '🔇',
+                emoji: starryEmoji('user'),
                 color: '#ED4245',
                 target: user,
                 extraFields: [{ name: '🎙️ Voice Channel', value: `<#${oldState.channelId}>`, inline: true }],
                 guild
             });
 
-            return logChannel.send({ embeds: [embed] }).catch(() => {});
+            return logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
         }
 
         if (oldState.channelId && newState.channelId && oldState.channelId !== newState.channelId) {
             const embed = formatStarryLogEmbed({
                 title: 'Moved Voice Channel',
-                emoji: '🔀',
+                emoji: starryEmoji('edit'),
                 color: '#5865F2',
                 target: user,
                 extraFields: [
@@ -343,21 +391,21 @@ module.exports = (client) => {
                 guild
             });
 
-            return logChannel.send({ embeds: [embed] }).catch(() => {});
+            return logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
         }
 
         if (oldState.serverMute !== newState.serverMute || oldState.serverDeaf !== newState.serverDeaf) {
             const action = newState.serverMute ? 'Muted' : newState.serverDeaf ? 'Deafened' : 'Unmuted/Undeafened';
             const embed = formatStarryLogEmbed({
                 title: `Staff Voice State: ${action}`,
-                emoji: '🎙️',
+                emoji: starryEmoji('channel'),
                 color: '#E91E63',
                 target: user,
                 extraFields: [{ name: '🎙️ Voice Channel', value: `<#${newState.channelId}>`, inline: true }],
                 guild
             });
 
-            return logChannel.send({ embeds: [embed] }).catch(() => {});
+            return logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
         }
     });
                                             // ==========================================
@@ -416,16 +464,16 @@ module.exports = (client) => {
         const caseId = Math.floor(Math.random() * 90000) + 10000;
         const embed = formatStarryLogEmbed({
             title: 'Member Warned',
-            emoji: '⚠️',
+            emoji: starryEmoji('warn'),
             color: '#FEE75C',
             target: targetUser || { id: 'Unknown', tag: 'Warned Member' },
             moderator: humanModerator || message.author,
             reason: reason,
-            extraFields: [{ name: '🏷️ Case ID', value: `\`#${caseId}\``, inline: true }],
+            extraFields: [{ name: `${starryEmoji('case')} Case ID`, value: `\`#${caseId}\``, inline: true }],
             guild: message.guild
         });
 
-        await modChannel.send({ embeds: [embed] }).catch(() => {});
+        await modChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
     });
 
     client.on(Events.MessageDelete, async (message) => {
@@ -437,18 +485,18 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Message Deleted',
-            emoji: '🗑️',
+            emoji: starryEmoji('delete'),
             color: '#ED4245',
             target: message.author || { id: 'Unknown', tag: 'Unknown' },
             extraFields: [
-                { name: '📺 Channel', value: `<#${message.channel.id}> (\`${message.channel.name}\`)`, inline: true },
+                { name: `${starryEmoji('channel')} Channel`, value: `<#${message.channel.id}> (\`${message.channel.name}\`)`, inline: true },
                 { name: '🆔 Message ID', value: `\`${message.id}\``, inline: true },
-                { name: '📝 Content', value: message.content ? `>>> ${message.content.slice(0, 1000)}` : '*[No text content or attachment]*', inline: false }
+                { name: `${starryEmoji('reason')} Content`, value: message.content ? `>>> ${message.content.slice(0, 1000)}` : '*[No text content or attachment]*', inline: false }
             ],
             guild: message.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
     });
 
     client.on(Events.MessageUpdate, async (oldMessage, newMessage) => {
@@ -464,22 +512,22 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Message Edited',
-            emoji: '✏️',
+            emoji: starryEmoji('edit'),
             color: '#FEE75C',
             target: newMessage.author,
             extraFields: [
-                { name: '📺 Channel', value: `<#${newMessage.channel.id}>`, inline: true },
-                { name: '🔗 Jump Link', value: `[Click Here](${newMessage.url})`, inline: true },
+                { name: `${starryEmoji('channel')} Channel`, value: `<#${newMessage.channel.id}>`, inline: true },
+                { name: `${starryEmoji('link')} Jump Link`, value: `[Click Here](${newMessage.url})`, inline: true },
                 { name: '⬅️ Before', value: `>>> ${oldMessage.content?.slice(0, 900) || '*None*'}`, inline: false },
                 { name: '➡️ After', value: `>>> ${newMessage.content?.slice(0, 900) || '*None*'}`, inline: false }
             ],
             guild: newMessage.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
     });
 
-    client.on(Events.MessageDeleteBulk, async (messages, channel) => {
+    client.on(Events.MessageBulkDelete, async (messages, channel) => {
         if (!channel || !channel.guild) return;
 
         const logChannel = await resolveLogChannel(channel.guild, 'messages');
@@ -533,7 +581,7 @@ module.exports = (client) => {
 
         const purgeEmbed = formatStarryLogEmbed({
             title: 'Bulk Messages Purged',
-            emoji: '🧹',
+            emoji: starryEmoji('delete'),
             color: '#FEE75C',
             target: null,
             moderator: executorUser,
@@ -546,7 +594,7 @@ module.exports = (client) => {
 
         await logChannel.send({ 
             embeds: [purgeEmbed], 
-            files: [transcriptFile] 
+            files: [...(purgeEmbed.iconFiles || []), transcriptFile] 
         }).catch(console.error);
     });
 
@@ -556,7 +604,7 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Invite Code Created',
-            emoji: '🔗',
+            emoji: starryEmoji('link'),
             color: '#5865F2',
             target: invite.inviter,
             extraFields: [
@@ -566,7 +614,7 @@ module.exports = (client) => {
             guild: invite.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
     });
 
     client.on(Events.InviteDelete, async (invite) => {
@@ -575,14 +623,14 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Invite Revoked / Expired',
-            emoji: '🗑️',
+            emoji: starryEmoji('delete'),
             color: '#ED4245',
             target: null,
             extraFields: [{ name: '🔑 Code', value: `\`${invite.code}\``, inline: true }],
             guild: invite.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
     });
 
     client.on(Events.ChannelCreate, async (channel) => {
@@ -592,7 +640,7 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Channel Created',
-            emoji: '📺',
+            emoji: starryEmoji('channel'),
             color: '#23A559',
             target: null,
             extraFields: [
@@ -602,7 +650,7 @@ module.exports = (client) => {
             guild: channel.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
     });
 
     client.on(Events.ChannelDelete, async (channel) => {
@@ -612,7 +660,7 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Channel Deleted',
-            emoji: '🗑️',
+            emoji: starryEmoji('delete'),
             color: '#DA373C',
             target: null,
             extraFields: [
@@ -622,7 +670,7 @@ module.exports = (client) => {
             guild: channel.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
     });
 
     client.on(Events.GuildBanAdd, async (ban) => {
@@ -641,7 +689,7 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Member Banned',
-            emoji: '🔨',
+            emoji: starryEmoji('ban'),
             color: '#ED4245',
             target: ban.user,
             moderator: executor,
@@ -649,7 +697,7 @@ module.exports = (client) => {
             guild: ban.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
     });
 
     client.on(Events.GuildBanRemove, async (ban) => {
@@ -668,7 +716,7 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Member Unbanned',
-            emoji: '🔓',
+            emoji: starryEmoji('unban'),
             color: '#57F287',
             target: ban.user,
             moderator: executor,
@@ -676,7 +724,7 @@ module.exports = (client) => {
             guild: ban.guild
         });
 
-        await logChannel.send({ embeds: [embed] }).catch(() => {});
+        await logChannel.send({ embeds: [embed], files: embed.iconFiles || [] }).catch(() => {});
     });
 
 };
