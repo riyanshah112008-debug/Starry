@@ -145,6 +145,7 @@ async function generateAndSendImage(ctx, prompt) {
 
     const imgData = await fetchImageAttachment(cleanPrompt, seed, currentModel);
     const { embed, row } = buildImageEmbed(cleanPrompt, seed, imgData.fileName, imgData.url);
+    await decorateStarryEmbed(embed, ctx.guild, 'magic');
 
     const replyOptions = {
         embeds: [embed],
