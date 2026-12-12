@@ -1,5 +1,6 @@
 const { registerInteractionHandler } = require('../utils/interactionHandler');
 const { EmbedBuilder, PermissionsBitField, Events } = require('discord.js');
+const { decorateStarryEmbed } = require('../utils/starryEmbedEmojis');
 const fs = require('fs');
 const path = require('path');
 const dbPath = path.join(__dirname, 'giveaways.json');
@@ -88,6 +89,7 @@ module.exports = (client) => {
             })
             .setTimestamp(endsAt);
 
+        await decorateStarryEmbed(embed, channel.guild, 'giveaway');
         const message = await channel.send({ embeds: [embed] }).catch(() => null);
         if (!message) return '❌ Failed to send giveaway message. Verify channel bot permissions!';
 
@@ -160,6 +162,7 @@ module.exports = (client) => {
             .setFooter({ text: 'Reroll Complete • Winner Verified', iconURL: client.user.displayAvatarURL({ dynamic: true }) })
             .setTimestamp();
 
+        await decorateStarryEmbed(rerollEmbed, channel.guild, 'giveaway');
         await channel.send({ 
             content: `🎉 **NEW REROLLED WINNER(S):** ${winnersText}! Congratulations! 🚀🥂`, 
             embeds: [rerollEmbed] 
@@ -299,6 +302,7 @@ module.exports = (client) => {
                         .setFooter({ text: 'Giveaway Ended • No Participants' })
                         .setTimestamp();
 
+                    await decorateStarryEmbed(failEmbed, channel.guild, 'giveaway');
                     await message.edit({ embeds: [failEmbed] }).catch(() => {});
                     await channel.send(`📢 The giveaway for **${giveaway.prize}** ended, but nobody entered!`).catch(() => {});
                     continue;
@@ -330,6 +334,7 @@ module.exports = (client) => {
                     .setFooter({ text: 'Giveaway Ended • Winner Verified', iconURL: client.user.displayAvatarURL({ dynamic: true }) })
                     .setTimestamp();
 
+                await decorateStarryEmbed(winEmbed, channel.guild, 'giveaway');
                 await message.edit({ embeds: [winEmbed] }).catch(() => {});
                 await channel.send(`🎉 **CHEERS & CONGRATULATIONS** ${winnersText}! You won **${giveaway.prize}**! 🚀🥂`).catch(() => {});
 
