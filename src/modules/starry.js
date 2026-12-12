@@ -912,8 +912,8 @@ module.exports = async (client) => {
                     if (logChannel) {
                         const banLogEmbed = createStarryLogEmbed({
                             title: 'Member Banned',
-                            emoji: '🔨',
-                            color: '#ED4245',
+                            emoji: '',
+                            color: '#F59A45',
                             target: targetUser,
                             moderator: interaction.user,
                             reason: reason,
