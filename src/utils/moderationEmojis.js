@@ -90,12 +90,11 @@ function buildEmojiMap(collection, fallbackCollection) {
 function getCachedModerationEmojis(guild) {
     if (!guild || !guild.id || !guild.emojis) return EMPTY_EMOJIS;
     const cached = guildEmojiCache.get(guild.id);
-    if (cached && cached.expiresAt > Date.now()) return cached.value;
+    if (cached && cached.expiresAt > Date.now() && Object.keys(cached.value || {}).length > 0) return cached.value;
     const value = buildEmojiMap(guild.emojis.cache, guild.emojis.cache);
-    guildEmojiCache.set(guild.id, {
-        value,
-        expiresAt: Date.now() + (Object.keys(value).length ? EMOJI_CACHE_TTL_MS : 15_000)
-    });
+    if (Object.keys(value).length) {
+        guildEmojiCache.set(guild.id, { value, expiresAt: Date.now() + EMOJI_CACHE_TTL_MS });
+    }
     return value;
 }
 
@@ -113,7 +112,7 @@ async function ensureModerationEmojis(guild) {
             // Use the local cache if Discord's emoji-list request is unavailable.
         }
         const result = buildEmojiMap(collection, guild.emojis.cache);
-        guildEmojiCache.set(guild.id, { value: result, expiresAt: Date.now() + EMOJI_CACHE_TTL_MS });
+        guildEmojiCache.set(guild.id, { value: result, expiresAt: Date.now() + (Object.keys(result).length ? EMOJI_CACHE_TTL_MS : 15_000) });
         return result;
     })().catch(error => {
         console.warn('[Starry Emojis] Could not read server emoji IDs:', error?.name || 'Error');
