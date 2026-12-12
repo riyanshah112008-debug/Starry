@@ -33,7 +33,7 @@ test('confirmation embed mirrors the Wick layout', () => {
     }).toJSON();
 
     assert.equal(embed.author.name, 'Member Ban Confirmation');
-    assert.equal(embed.color, 0xF28C28, 'pending confirmation uses the Starry orange accent');
+    assert.equal(embed.color, Number.parseInt('F28C28', 16), 'pending confirmation uses the Starry orange accent');
     assert.equal(embed.thumbnail, undefined, 'confirmation should not display a large action image');
     const names = embed.fields.map(f => f.name);
     assert.ok(names.includes('👤 User'));
