@@ -49,7 +49,7 @@ const confirmData = confirmEmbed.data;
 assert.equal(confirmData.author.name, 'Member Ban Confirmation');
 assert.equal(confirmData.color, 0xF28C28);
 assert.equal(confirmData.thumbnail, undefined, 'confirmation should not display a large action image');
-assert.equal(confirmData.color, undefined, 'pending confirmation must not show an embed accent strip');
+assert.equal(confirmData.color, 0xF28C28, 'pending confirmation uses the Starry orange accent');
 assert.ok(confirmData.fields.some(f => f.name === '👤 User'));
 assert.ok(confirmData.fields.some(f => f.name === '🛡️ Moderator'));
 assert.ok(confirmData.fields.some(f => f.name === '📝 Reason' && f.value.includes('rule breaking')));
