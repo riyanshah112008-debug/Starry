@@ -130,7 +130,7 @@ function sanitizeComponents(components, emojis) {
             const data = getData(component);
             if (!data || typeof data !== 'object') continue;
             const isButton = data.type === 2 || typeof component.setEmoji === 'function';
-            const isSelect = [3, 5, 6, 7, 8].includes(data.type);
+            const isSelect = [3, 5, 6, 7, 8].includes(data.type) || Array.isArray(component.options) || Array.isArray(data.options);
             const key = keyForComponent(data, rowData && rowData.custom_id || '');
             if (typeof data.label === 'string') data.label = stripDiscordEmoji(data.label).slice(0, 80);
             if (typeof data.placeholder === 'string') data.placeholder = stripDiscordEmoji(data.placeholder).slice(0, 150);
@@ -140,8 +140,9 @@ function sanitizeComponents(components, emojis) {
                 else if (icon) data.emoji = { id: icon.id, name: icon.name };
                 else if (data.emoji) delete data.emoji;
             }
-            if (isSelect && Array.isArray(data.options)) {
-                for (const option of data.options) {
+            const selectOptions = Array.isArray(component.options) ? component.options : data.options;
+            if (isSelect && Array.isArray(selectOptions)) {
+                for (const option of selectOptions) {
                     const optionData = getData(option);
                     if (!optionData) continue;
                     const categoryKeys = { music: 'music', mod: 'mod-action', booster: 'gift', util: 'help', social: 'magic', eco: 'gift', game: 'magic', sys: 'features', home: 'help' };
