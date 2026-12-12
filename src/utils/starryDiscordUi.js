@@ -16,26 +16,43 @@ function getData(value) { return value && (value.data || value); }
 function inferStarryEmojiKey(value, fallback = 'features') {
     const text = String(value || '').toLowerCase();
     const rules = [
-        [/\bunban|unbanned\b/, 'unban'], [/\bban|banned|softban|tempban\b/, 'ban'],
-        [/\bkick|kicked\b/, 'kick'], [/\btimeout|timed out|mute|unmute\b/, 'timeout'],
-        [/\bwarn|warning\b/, 'warn-user'], [/\bmoderation|mod panel|mod action\b/, 'mod-action'], [/\bmoderator|security|anti.?nuke|raid|nuke\b/, 'security'],
-        [/\breason|edit|nickname|rename\b/, 'edit'], [/\bcase|log|audit\b/, 'logs'],
-        [/\buser|member|avatar|profile|whois|host|claimer|sender\b/, 'user-info'],
-        [/\bsocial\b|\barcade\b|\bgame\b/, 'magic'], [/\beconomy\b|\bvanity\b|\bbooster\b/, 'gift'],
-        [/\butility\b/, 'help'], [/\bsystems?\b|multi.?bot/, 'features'],
-        [/\bduration|expires|time\b/, 'timeout'], [/\brole\b/, 'manage-roles'],
-        [/\bserver|guild|channel|lockdown|unlock\b/, 'manage-server'],
-        [/\bverification|verified|verify|captcha\b/, 'verify'],
-        [/\bannouncement|news\b/, 'announcement'], [/\bgiveaway|winner|reroll\b/, 'giveaway'],
-        [/\bstarboard\b/, 'starboard'], [/\bbirthday|birthdays\b/, 'birthday'],
-        [/\bconfession|whisper\b/, 'confession'], [/\bticket|support\b/, 'ticket'],
-        [/\bpremium|subscription|perk|upgrade\b/, 'premium'],
-        [/\bmusic|queue|playing|audio|spotify|track|song\b/, 'music'], [/\bdj\b/, 'dj'],
-        [/\breaction.?role\b/, 'reaction-roles'], [/\blevel|rank|xp\b/, 'leveling'],
-        [/\bautomod|auto.?mod|anti.?spam|filter\b/, 'automod'],
-        [/\bai|artwork|image|generate|spark|magic\b/, 'ai-features'],
-        [/\blink|url|invite|dashboard|portal\b/, 'link'], [/\bmedia|attachment|video\b/, 'media'],
-        [/\bgift|nitro|boost|economy|shop|reward\b/, 'gift'], [/\bhelp|command|category|overview\b/, 'help']
+        // Action-specific icons must outrank broad server/channel wording.
+        [/\\bunban(?:ned)?\\b/, 'unban'],
+        [/\\bban(?:ned)?\\b|\\bsoftban\\b|\\btempban\\b/, 'ban'],
+        [/\\bkick(?:ed)?\\b/, 'kick'],
+        [/\\btimeout\\b|\\btimed out\\b|\\bmute\\b|\\bunmute\\b/, 'timeout'],
+        [/\\bwarn(?:ed|ing)?\\b/, 'warn-user'],
+        [/\\blockdown\\b|\\blocked\\b|\\bsecure\\b|\\braid\\b|\\bnuke\\b|\\banti.?nuke\\b|\\bsecurity\\b/, 'lockdown'],
+        [/\\bunlock(?:ed)?\\b/, 'unlock'],
+
+        // Standalone feature modules.
+        [/\\bgiveaway\\b|\\bwinner\\b|\\breroll\\b/, 'giveaway'],
+        [/\\bticket\\b|\\bsupport\\b|\\btranscript\\b/, 'ticket'],
+        [/\\bconfession\\b|\\bwhisper\\b/, 'confession'],
+        [/\\bbirthday\\b|\\bbirthdays\\b/, 'birthday'],
+        [/\\bstarboard\\b|\\bshowcase\\b/, 'starboard'],
+        [/\\bverification\\b|\\bverified\\b|\\bverify\\b|\\bcaptcha\\b/, 'verify'],
+        [/\\blevel(?:ing)?\\b|\\brank\\b|\\bxp\\b/, 'leveling'],
+        [/\\bautomod\\b|\\bauto.?mod\\b|\\banti.?spam\\b|\\banti.?link\\b|\\banti.?emoji\\b|\\bfilter\\b/, 'automod'],
+        [/\\bdj\\b|\\bequalizer\\b|\\baudio filter\\b/, 'dj'],
+        [/\\bmusic\\b|\\bqueue\\b|\\bplaying\\b|\\bplayback\\b|\\baudio\\b|\\bspotify\\b|\\btrack\\b|\\bsong\\b/, 'music'],
+        [/\\bpremium\\b|\\bsubscription\\b|\\bperk\\b|\\bupgrade\\b/, 'premium'],
+        [/\\bannouncement\\b|\\bnews\\b|\\bbroadcast\\b/, 'announcement'],
+        [/\\buser.?info\\b|\\buserinfo\\b|\\bmember.?info\\b|\\bavatar\\b|\\bprofile\\b|\\bwhois\\b|\\bhost\\b|\\bclaimer\\b|\\bsender\\b/, 'user-info'],
+        [/\\bmanage.?roles\\b|\\brole.?panel\\b|\\brole.?manager\\b|\\brole\\b/, 'manage-roles'],
+        [/\\bmanage.?server\\b|\\bserver.?info\\b|\\bguild.?info\\b|\\bchannel.?info\\b|\\bserver\\b|\\bguild\\b|\\bchannel\\b/, 'manage-server'],
+        [/\\bmoderation\\b|\\bmod panel\\b|\\bmod action\\b|\\bmoderator\\b|\\bmod log\\b/, 'mod-action'],
+        [/\\bcase\\b|\\blog\\b|\\baudit\\b/, 'logs'],
+        [/\\bedit\\b|\\breason\\b|\\bnickname\\b|\\brename\\b/, 'edit'],
+        [/\\bdelete\\b|\\bpurge\\b|\\bremove\\b/, 'delete'],
+        [/\\breaction.?role\\b/, 'reaction-roles'],
+        [/\\blink\\b|\\burl\\b|\\binvite\\b|\\bdashboard\\b|\\bportal\\b|\\bwebsite\\b/, 'link'],
+        [/\\bmedia\\b|\\battachment\\b|\\bvideo\\b|\\bimage\\b|\\bbanner\\b/, 'media'],
+        [/\\bai\\b|\\bartwork\\b|\\bgenerate\\b|\\bspark\\b|\\bmagic\\b/, 'magic'],
+        [/\\bsocial\\b|\\barcade\\b|\\bgame\\b/, 'magic'],
+        [/\\beconomy\\b|\\bvanity\\b|\\bbooster\\b|\\bgift\\b|\\bnitro\\b|\\bshop\\b|\\breward\\b|\\bvote\\b|\\bdonation\\b/, 'gift'],
+        [/\\butility\\b|\\bhelp\\b|\\bcommand\\b|\\bcategory\\b|\\boverview\\b|\\bhome\\b/, 'help'],
+        [/\\bsystems?\\b|\\bmulti.?bot\\b|\\bfeatures?\\b/, 'features']
     ];
     const found = rules.find(function (entry) { return entry[0].test(text); });
     return found ? found[1] : fallback;
