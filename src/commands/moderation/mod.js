@@ -97,7 +97,7 @@ function parseModeratorDisplay(moderator, reason, guild) {
     return `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`) [Bot]`;
 }
 
-function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, duration, expiresAt, caseId, extraFields = [], guild }) {
+function buildStarryLogEmbed({ title, color, target, moderator, reason, duration, expiresAt, caseId, extraFields = [], guild }) {
     const targetAvatar = target?.displayAvatarURL ? target.displayAvatarURL() : guild?.iconURL();
     const guildAvatar = guild?.iconURL();
 
@@ -465,7 +465,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Banned',
-                        emoji: '🔨',
                         color: '#ED4245',
                         target: targetUser,
                         moderator: user,
@@ -494,7 +493,6 @@ module.exports = {
                     const targetUser = await client.users.fetch(userId).catch(() => ({ id: userId, tag: `User (${userId})` }));
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Unbanned',
-                        emoji: '🟢',
                         color: '#2ECC71',
                         target: targetUser,
                         moderator: user,
@@ -539,7 +537,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Kicked',
-                        emoji: '🚪',
                         color: '#DA373C',
                         target: targetUser,
                         moderator: user,
@@ -588,7 +585,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Timed Out',
-                        emoji: '⏰',
                         color: '#ED4245',
                         target: targetUser,
                         moderator: user,
@@ -617,7 +613,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Timeout Removed',
-                        emoji: '🔓',
                         color: '#2ECC71',
                         target: targetUser,
                         moderator: user,
@@ -648,7 +643,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Channel Messages Purged',
-                        emoji: '🧹',
                         color: '#FEE75C',
                         target: targetFilter || null,
                         moderator: user,
@@ -673,7 +667,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Warned',
-                        emoji: '⚠️',
                         color: '#FEE75C',
                         target: targetUser,
                         moderator: user,
@@ -705,7 +698,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Warnings Cleared',
-                        emoji: '🧹',
                         color: '#2ECC71',
                         target: targetUser,
                         moderator: user,
@@ -755,7 +747,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Channel Locked',
-                        emoji: '🔒',
                         color: '#ED4245',
                         target: null,
                         moderator: user,
@@ -779,7 +770,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Channel Unlocked',
-                        emoji: '🔓',
                         color: '#2ECC71',
                         target: null,
                         moderator: user,
@@ -808,7 +798,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Nickname Updated',
-                        emoji: '🏷️',
                         color: '#5865F2',
                         target: targetUser,
                         moderator: user,
