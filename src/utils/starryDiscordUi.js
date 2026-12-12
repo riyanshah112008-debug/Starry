@@ -1,5 +1,5 @@
 'use strict';
-const { ensureModerationEmojis, emojiToken } = require('./moderationEmojis');
+const { ensureModerationEmojis, getCachedModerationEmojis, emojiToken } = require('./moderationEmojis');
 
 const UNICODE_EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D\u20E3\u{1F1E6}-\u{1F1FF}]/gu;
 const PATCHED = Symbol('starryDiscordUiPatched');
@@ -70,7 +70,7 @@ function setEmbedText(embed, data, field, value) {
     else data[field] = value;
 }
 
-async function sanitizeEmbed(embed, emojis) {
+function sanitizeEmbed(embed, emojis) {
     if (!embed) return;
     const data = getData(embed);
     if (!data || typeof data !== 'object') return;
@@ -129,7 +129,7 @@ function sanitizeComponents(components, emojis) {
                 const icon = emojiMentionToObject(emojiToken(emojis, key));
                 if (icon && typeof component.setEmoji === 'function') component.setEmoji({ id: icon.id, name: icon.name });
                 else if (icon) data.emoji = { id: icon.id, name: icon.name };
-                else if (data.emoji && !data.emoji.id) delete data.emoji;
+                else if (data.emoji) delete data.emoji;
             }
             if (isSelect && Array.isArray(data.options)) {
                 for (const option of data.options) {
@@ -138,7 +138,7 @@ function sanitizeComponents(components, emojis) {
                     const optionKey = categoryKeys[optionValue] || inferStarryEmojiKey(String(option.value || '') + ' ' + String(option.label || ''), key);
                     const icon = emojiMentionToObject(emojiToken(emojis, optionKey));
                     if (icon) option.emoji = { id: icon.id, name: icon.name };
-                    else if (option.emoji && !option.emoji.id) delete option.emoji;
+                    else if (option.emoji) delete option.emoji;
                     if (typeof option.label === 'string') option.label = stripDiscordEmoji(option.label).slice(0, 100);
                     if (typeof option.description === 'string') option.description = stripDiscordEmoji(option.description).slice(0, 100);
                 }
@@ -151,9 +151,9 @@ async function sanitizeStarryPayload(payload, guild = null) {
     if (!payload || typeof payload !== 'object') return payload;
     const hasUi = (Array.isArray(payload.embeds) && payload.embeds.length > 0) ||
         (Array.isArray(payload.components) && payload.components.length > 0);
-    const emojis = guild && hasUi ? await ensureModerationEmojis(guild) : Object.freeze({});
+    const emojis = guild && hasUi ? getCachedModerationEmojis(guild) : Object.freeze({});
     if (Array.isArray(payload.embeds)) {
-        for (const embed of payload.embeds) await sanitizeEmbed(embed, emojis);
+        for (const embed of payload.embeds) sanitizeEmbed(embed, emojis);
     }
     if (Array.isArray(payload.components)) sanitizeComponents(payload.components, emojis);
     return payload;
@@ -208,6 +208,7 @@ function patchMessageManager(manager, guild) {
 function patchChannel(channel) {
     if (!channel) return;
     const guild = channel.guild || channel.parent && channel.parent.guild || null;
+    if (guild) void ensureModerationEmojis(guild);
     wrapMethod(channel, 'send', function () { return guild; });
     patchMessageManager(channel.messages, guild);
     patchChannelManager(channel.threads);
