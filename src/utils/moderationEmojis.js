@@ -10,7 +10,8 @@ const EMOJI_SPECS = Object.freeze([
     Object.freeze({ key: 'duration', name: 'starry_duration', asset: 'timeout', aliases: ['starry_timeout', 'timeout'] }),
     Object.freeze({ key: 'case', name: 'starry_case', asset: 'logs', aliases: ['starry_logs', 'logs'] }),
     Object.freeze({ key: 'ban', name: 'starry_ban', asset: 'ban', aliases: ['ban'] }),
-    Object.freeze({ key: 'kick', name: 'starry_kick', asset: 'kick', aliases: ['kick'] })
+    Object.freeze({ key: 'kick', name: 'starry_kick', asset: 'kick', aliases: ['kick'] }),
+    Object.freeze({ key: 'unban', name: 'starry_unban', asset: 'unban', aliases: ['unban'] })
 ]);
 
 const guildEmojiCache = new Map();
@@ -86,6 +87,7 @@ async function ensureModerationEmojis(guild, options = {}) {
             }
         }
 
+        if (emojiMap.duration) emojiMap.timeout = emojiMap.duration;
         const result = Object.freeze({ ...emojiMap });
         guildEmojiCache.set(guild.id, result);
         if (Object.keys(result).length === 0 && !canCreate) {
