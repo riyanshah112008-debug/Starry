@@ -464,8 +464,8 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Banned',
-                        emoji: '🔨',
-                        color: '#ED4245',
+                        emoji: '',
+                        color: '#F59A45',
                         target: targetUser,
                         moderator: user,
                         reason: reason,
