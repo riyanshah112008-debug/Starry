@@ -19,7 +19,7 @@ assert.ok(embed.data.fields[0].name.startsWith(emojis.music));
 assert.ok(embed.data.fields[1].name.startsWith(emojis['mod-action']));
 
 const [menuRow, buttonRow] = createHelpComponents(emojis);
-const options = menuRow.components[0].data.options;
+const options = menuRow.components[0].toJSON().options;
 assert.equal(options[0].emoji.id, '123456789012345678');
 assert.equal(options.find(option => option.value === 'music').emoji.id, '123456789012345679');
 assert.equal(buttonRow.components[0].data.emoji.id, '123456789012345679');
