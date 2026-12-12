@@ -141,7 +141,7 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId 
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    // Keep the action icon for every outcome; embed colour signals the verdict.
+    // Keep the outcome card compact; embed colour signals the verdict.
     embed.iconFiles = [];
     return embed;
 }
