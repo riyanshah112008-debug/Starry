@@ -173,27 +173,34 @@ function buildCategoryEmbed(catId, customPrefix, emojis = null) {
     return embed;
 }
 
-function createHelpComponents() {
+function createHelpComponents(emojis = null) {
     const categories = getHelpCategories();
+    const toDiscordEmoji = (key) => {
+        const token = emojiToken(emojis, key);
+        const match = /^<a?:([a-zA-Z0-9_]{2,32}):(\\d{17,20})>$/.exec(token);
+        return match ? { id: match[2], name: match[1] } : undefined;
+    };
+    const iconKeys = { music: 'music', mod: 'mod-action', booster: 'gift', util: 'help', social: 'magic', eco: 'gift', game: 'magic', sys: 'features', home: 'help' };
+    const categoryOptions = categories.map(c => ({ label: c.label, description: c.desc, value: c.id, ...(toDiscordEmoji(iconKeys[c.id]) ? { emoji: toDiscordEmoji(iconKeys[c.id]) } : {}) }));
 
     const selectMenu = new ActionRowBuilder().addComponents(
         new StringSelectMenuBuilder()
             .setCustomId('help_select')
-            .setPlaceholder('📂 Choose a command category...')
+            .setPlaceholder('Choose a command category...')
             .addOptions([
-                { label: 'Overview / Home', description: 'Main bot dashboard and quick stats', value: 'home', emoji: '🏠' },
-                ...categories.map(c => ({ label: c.label, description: c.desc, value: c.id, emoji: c.emoji }))
+                { label: 'Overview / Home', description: 'Main bot dashboard and quick stats', value: 'home', ...(toDiscordEmoji('help') ? { emoji: toDiscordEmoji('help') } : {}) },
+                ...categoryOptions
             ])
     );
 
     const buttons = [
-        new ButtonBuilder().setCustomId('help_btn_music').setLabel('Music').setEmoji('🎵').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('help_btn_mod').setLabel('Mod').setEmoji('🛡️').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('help_btn_booster').setLabel('Booster').setEmoji('🚀').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('help_btn_util').setLabel('Utility').setEmoji('🛠️').setStyle(ButtonStyle.Secondary)
+        new ButtonBuilder().setCustomId('help_btn_music').setLabel('Music').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('help_btn_mod').setLabel('Mod').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('help_btn_booster').setLabel('Booster').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('help_btn_util').setLabel('Utility').setStyle(ButtonStyle.Secondary)
     ];
 
-    buttons.push(new ButtonBuilder().setCustomId('help_btn_eco').setLabel('Economy').setEmoji('💰').setStyle(ButtonStyle.Secondary));
+    buttons.push(new ButtonBuilder().setCustomId('help_btn_eco').setLabel('Economy').setStyle(ButtonStyle.Secondary));
 
     const buttonsRow = new ActionRowBuilder().addComponents(buttons);
 
