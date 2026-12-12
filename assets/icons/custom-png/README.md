@@ -20,5 +20,11 @@ For moderation embeds, manually add these PNGs to the Discord server as custom e
 - `ban` — Ban
 - `kick` — Kick
 - `unban` — Unban
+- `warn` — Warning
+- `untimeout` — Timeout removed
+- `mod_action` — Warnings cleared / generic moderation action
+- `delete` — Purge / message deletion
+- `lockdown` — Channel locked
+- `unlock` — Channel unlocked
 
 The bot reads each emoji's ID from that server at command time and renders it as a Discord custom-emoji mention. It does **not** create, upload, or substitute Unicode/standard Discord emojis. If an emoji has not been added yet, its label appears as plain text until it is added. Adding emojis later does not require a bot restart.
