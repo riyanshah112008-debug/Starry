@@ -25,6 +25,7 @@ const {
     collectConfirmVerdict
 } = require('../../utils/prefixModConfirm');
 const { ensureModerationEmojis } = require('../../utils/moderationEmojis');
+const { getTargetUserId, resolveModerationTarget } = require('../../utils/moderationTarget');
 
 // Helper to parse duration string like 10m, 1h, 1d to ms
 function parseDuration(str) {
@@ -59,27 +60,9 @@ function checkHierarchy(executorMember, targetMember, guild) {
     return { allowed: true };
 }
 
-// Extract target user / member from args or mentions
+// Single resolver for prefix and slash moderation targets.
 async function resolveTarget(ctx, argIndex = 0) {
-    if (ctx.isSlash) {
-        const u = ctx.interaction.options.getUser('target') || ctx.interaction.options.getUser('user');
-        if (u) {
-            const m = await ctx.guild.members.fetch(u.id).catch(() => null);
-            return { user: u, member: m };
-        }
-    }
-    if (ctx.message?.mentions?.users?.size > 0) {
-        const u = ctx.message.mentions.users.first();
-        const m = await ctx.guild.members.fetch(u.id).catch(() => null);
-        return { user: u, member: m };
-    }
-    const rawId = ctx.args[argIndex]?.replace(/[^0-9]/g, '');
-    if (rawId) {
-        const u = await ctx.client.users.fetch(rawId).catch(() => null);
-        const m = await ctx.guild.members.fetch(rawId).catch(() => null);
-        if (u) return { user: u, member: m };
-    }
-    return { user: null, member: null };
+    return resolveModerationTarget(ctx, argIndex);
 }
 
 // In-memory / MongoDB warning store helper
@@ -156,7 +139,7 @@ const commands = [
             if (!ctx.member.permissions.has(PermissionFlagsBits.BanMembers) && !config.BOT_OWNERS.includes(ctx.user.id)) {
                 return ctx.reply('❌ You need **Ban Members** permission to use this command.');
             }
-            const userId = ctx.args[0]?.replace(/[^0-9]/g, '');
+            const userId = getTargetUserId(ctx, 0);
             if (!userId) return ctx.reply('❌ Provide the User ID to unban: `,unban 123456789012345678`');
 
             const reason = ctx.args.slice(1).join(' ') || 'No reason provided';
@@ -1274,17 +1257,9 @@ const commands = [
         description: 'View moderation cases, punishment breakdown, 10-tier rank, and auto-assigned staff roles.',
         usage: ',modstats [@moderator / UserID]',
         async execute(ctx) {
-            let targetUser = ctx.user;
-            if (ctx.message?.mentions?.users?.size > 0) {
-                targetUser = ctx.message.mentions.users.first();
-            } else if (ctx.args[0]) {
-                const cleanId = ctx.args[0].replace(/[^0-9]/g, '');
-                if (cleanId) {
-                    targetUser = await ctx.client.users.fetch(cleanId).catch(() => ctx.user);
-                }
-            }
-
-            const targetMember = await ctx.guild.members.fetch(targetUser.id).catch(() => null);
+            const resolvedTarget = await resolveTarget(ctx, 0);
+            const targetUser = resolvedTarget.user || ctx.user;
+            const targetMember = resolvedTarget.member || await ctx.guild.members.fetch(targetUser.id).catch(() => null);
             const cases = await ModCase.find({ guildId: ctx.guild.id, moderatorId: targetUser.id }).sort({ createdAt: -1 });
 
             // Fetch live server bans to ensure pre-bans / mass-bans are credited
@@ -1453,14 +1428,9 @@ const commands = [
         async execute(ctx) {
             const query = { guildId: ctx.guild.id };
 
-            if (ctx.message?.mentions?.users?.size > 0) {
-                const target = ctx.message.mentions.users.first();
-                query.$or = [{ moderatorId: target.id }, { targetId: target.id }];
-            } else if (ctx.args[0]) {
-                const cleanId = ctx.args[0].replace(/[^0-9]/g, '');
-                if (cleanId) {
-                    query.$or = [{ moderatorId: cleanId }, { targetId: cleanId }];
-                }
+            const filterUserId = getTargetUserId(ctx, 0);
+            if (filterUserId) {
+                query.$or = [{ moderatorId: filterUserId }, { targetId: filterUserId }];
             }
 
             const cases = await ModCase.find(query).sort({ createdAt: -1 }).limit(10);
