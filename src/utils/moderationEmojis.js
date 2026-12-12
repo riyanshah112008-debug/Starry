@@ -71,7 +71,7 @@ function emojiToken(emojis, key) {
 
 function formatEmojiLabel(emojis, key, label) {
     const token = emojiToken(emojis, key);
-    return token ? \`\${token} \${label}\` : label;
+    return token ? `${token} ${label}` : label;
 }
 
 async function ensureModerationEmojis(guild) {
@@ -90,7 +90,7 @@ async function ensureModerationEmojis(guild) {
         for (const spec of EMOJI_SPECS) {
             const emoji = findEmoji(collection, spec.name) || findEmoji(guild.emojis.cache, spec.name);
             if (emoji && emoji.id && emoji.name) {
-                emojiMap[spec.key] = \`<:\${emoji.name}:\${emoji.id}>\`;
+                emojiMap[spec.key] = `<:${emoji.name}:${emoji.id}>`;
             }
         }
 
