@@ -13,8 +13,8 @@ const emojis = {
 };
 const embed = buildCategoryEmbed('home', ',', emojis);
 assert.ok(embed.data.title.startsWith(emojis.help));
-assert.ok(!/[\\p{Extended_Pictographic}]/u.test(embed.data.title));
-assert.ok(embed.data.fields.every(field => !/[\\p{Extended_Pictographic}]/u.test(field.name)));
+assert.ok(!/\p{Extended_Pictographic}/u.test(embed.data.title));
+assert.ok(embed.data.fields.every(field => !/\p{Extended_Pictographic}/u.test(field.name)));
 assert.ok(embed.data.fields[0].name.startsWith(emojis.music));
 assert.ok(embed.data.fields[1].name.startsWith(emojis['mod-action']));
 
