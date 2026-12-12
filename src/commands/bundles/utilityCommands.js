@@ -198,8 +198,8 @@ const commands = [
         async execute(ctx) {
             const prefix = config.DEFAULT_PREFIX || ',';
             const { buildCategoryEmbed, createHelpComponents } = require('../../utils/helpHelper');
-const components = createHelpComponents();
-            const emojiMap = await ensureModerationEmojis(ctx.guild);
+const emojiMap = await ensureModerationEmojis(ctx.guild);
+            const components = createHelpComponents(emojiMap);
             const replyMsg = await ctx.reply({ embeds: [buildCategoryEmbed('home', prefix, emojiMap)], components });
 
             if (replyMsg && typeof replyMsg.createMessageComponentCollector === 'function') {
@@ -213,7 +213,7 @@ const components = createHelpComponents();
                     }
                     await i.update({ 
                         embeds: [buildCategoryEmbed(targetCat, prefix, await ensureModerationEmojis(i.guild))], 
-                        components: createHelpComponents() 
+                        components: createHelpComponents(await ensureModerationEmojis(i.guild)) 
                     }).catch(() => {});
                 });
             }
