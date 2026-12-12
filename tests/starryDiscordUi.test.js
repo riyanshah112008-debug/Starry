@@ -54,6 +54,37 @@ const guild = {
     assert.equal(optionData[1].emoji.name, 'starry_mod_action');
     assert.equal(optionData[2].emoji.name, 'starry_help');
     assert.equal(stripDiscordEmoji('✅ Ready 🎉'), 'Ready');
+    const { buildCategoryEmbed, createHelpComponents } = require('../src/utils/helpHelper');
+    const helpEmbed = buildCategoryEmbed('home', ',');
+    const helpRows = createHelpComponents();
+    await sanitizeStarryPayload({ embeds: [helpEmbed], components: helpRows }, guild);
+    assert.ok(helpEmbed.toJSON().title.startsWith('<:starry_help:'));
+    assert.ok(!/[🎵🛡️🚀🛠️🎮💰🎭🤖🌟📂]/u.test(
+        JSON.stringify(helpEmbed.toJSON()) + JSON.stringify(helpRows.map(row => row.toJSON()))
+    ));
+    const helpButtons = helpRows[1].toJSON().components;
+    assert.equal(helpButtons[0].emoji.name, 'starry_music');
+    assert.equal(helpButtons[1].emoji.name, 'starry_mod_action');
+
+    const { EventEmitter } = require('node:events');
+    const { installStarryDiscordUi } = require('../src/utils/starryDiscordUi');
+    const sendChannel = {
+        guild,
+        send: async payload => payload
+    };
+    const fakeClient = new EventEmitter();
+    fakeClient.channels = { cache: new Map([['channel', sendChannel]]) };
+    fakeClient.guilds = { cache: new Map([[guild.id, { ...guild, channels: { cache: new Map([['channel', sendChannel]]) } }]]) };
+    installStarryDiscordUi(fakeClient);
+    const globallySent = await sendChannel.send({
+        embeds: [new EmbedBuilder().setTitle('🎵 Queue Ready')],
+        components: [new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId('music_queue').setLabel('🎵 Queue').setEmoji('🎵').setStyle(ButtonStyle.Secondary)
+        )]
+    });
+    assert.ok(globallySent.embeds[0].toJSON().title.startsWith('<:starry_music:'));
+    assert.equal(globallySent.components[0].toJSON().components[0].emoji.name, 'starry_music');
+
     console.log('Global Starry Discord UI sanitization tests passed.');
 })().catch(error => {
     console.error(error);
