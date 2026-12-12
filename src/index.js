@@ -332,7 +332,10 @@ const client = new Client({
     ws: {
         large_threshold: 50
     }
-}); 
+});
+
+// Install server-owned Starry embed and component emoji policy before feature listeners.
+require('./utils/starryDiscordUi').installStarryDiscordUi(client);
 
 client.setMaxListeners(50);
 client.commands = new Collection(); 
