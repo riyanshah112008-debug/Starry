@@ -37,7 +37,7 @@ function parsePanelButtonId(customId) {
 function buildPanelDenyEmbed(reason) {
     return new EmbedBuilder()
         .setColor('#ED4245')
-        .setAuthor({ name: '🛡️ Moderation Panel' })
+        .setAuthor({ name: 'Moderation Panel' })
         .setDescription(reason);
 }
 

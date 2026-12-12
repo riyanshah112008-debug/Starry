@@ -109,33 +109,33 @@ function formatStarryLogEmbed({ title, emoji, color, target, moderator, reason, 
     const embed = new EmbedBuilder()
         .setColor(color || '#ED4245')
         .setAuthor({
-            name: `${emoji ? emoji + ' ' : ''}${title}`,
-            iconURL: iconFile ? `attachment://${iconFile.name}` : safeIcon(targetAvatar)
+            name: title,
+            iconURL: safeIcon(targetAvatar)
         });
-    if (targetAvatar) embed.setThumbnail(safeIcon(targetAvatar));
+    if (iconFile) embed.setThumbnail(`attachment://${iconFile.name}`);
     embed.iconFiles = iconFile ? [iconFile] : [];
 
     if (target) {
         const targetTag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
         const targetId = target.id || 'N/A';
-        embed.addFields({ name: '👤 Target User', value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
+        embed.addFields({ name: 'Target User', value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
     }
 
     const modValue = parseModeratorDisplay(moderator, reason, guild);
-    embed.addFields({ name: '🛡️ Moderator', value: modValue, inline: false });
+    embed.addFields({ name: 'Moderator', value: modValue, inline: false });
 
     if (duration) {
-        embed.addFields({ name: '⏳ Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: 'Duration', value: `\`${duration}\``, inline: true });
     }
 
     if (expiresAt) {
         const timestamp = Math.floor(new Date(expiresAt).getTime() / 1000);
-        embed.addFields({ name: '⏰ Until', value: `<t:${timestamp}:F> (<t:${timestamp}:R>)`, inline: true });
+        embed.addFields({ name: 'Until', value: `<t:${timestamp}:F> (<t:${timestamp}:R>)`, inline: true });
     }
 
     if (reason) {
         const safeReason = String(reason).length > 1000 ? String(reason).slice(0, 995) + '...' : reason;
-        embed.addFields({ name: '📝 Reason', value: `>>> ${safeReason}`, inline: false });
+        embed.addFields({ name: 'Reason', value: `>>> ${safeReason}`, inline: false });
     }
 
     if (extraFields.length > 0) {
