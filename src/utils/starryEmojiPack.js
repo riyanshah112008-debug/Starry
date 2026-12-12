@@ -1,12 +1,11 @@
 'use strict';
 
-const fs = require('node:fs');
 const zlib = require('node:zlib');
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-const EOCD_SIGNATURE = 0x06054b50;
-const CENTRAL_SIGNATURE = 0x02014b50;
-const LOCAL_SIGNATURE = 0x04034b50;
+const EOCD_SIGNATURE = 101010256;
+const CENTRAL_SIGNATURE = 33639248;
+const LOCAL_SIGNATURE = 67324752;
 const MAX_ARCHIVE_BYTES = 2 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 64;
 const MAX_ICON_BYTES = 256 * 1024;
@@ -36,7 +35,7 @@ function crc32(buffer) {
     for (const byte of buffer) {
         crc ^= byte;
         for (let bit = 0; bit < 8; bit += 1) {
-            crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+            crc = (crc >>> 1) ^ ((crc & 1) ? 3988292384 : 0);
         }
     }
     return (crc ^ 0xffffffff) >>> 0;
@@ -94,9 +93,10 @@ function decodeZipEntry(zip, entry, centralOffset) {
     return data;
 }
 
-function loadCustomEmojiPngs(zipPath) {
-    if (!fs.existsSync(zipPath)) return new Map();
-    const zip = fs.readFileSync(zipPath);
+function loadCustomEmojiPngs(zipInput) {
+    if (zipInput == null) return new Map();
+    if (!Buffer.isBuffer(zipInput)) throw new TypeError('Starry emoji ZIP input must be a Buffer');
+    const zip = zipInput;
     if (zip.length > MAX_ARCHIVE_BYTES) throw new Error('Starry emoji ZIP exceeds the 2 MiB archive limit');
 
     const eocd = findEndOfCentralDirectory(zip);
