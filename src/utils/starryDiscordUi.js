@@ -132,7 +132,9 @@ function sanitizeComponents(components, emojis) {
             }
             if (isSelect && Array.isArray(data.options)) {
                 for (const option of data.options) {
-                    const optionKey = inferStarryEmojiKey(String(option.value || '') + ' ' + String(option.label || ''), key);
+                    const categoryKeys = { music: 'music', mod: 'mod-action', booster: 'gift', util: 'help', social: 'magic', eco: 'gift', game: 'magic', sys: 'features', home: 'help' };
+                    const optionValue = String(option.value || '').toLowerCase();
+                    const optionKey = categoryKeys[optionValue] || inferStarryEmojiKey(String(option.value || '') + ' ' + String(option.label || ''), key);
                     const icon = emojiMentionToObject(emojiToken(emojis, optionKey));
                     if (icon) option.emoji = { id: icon.id, name: icon.name };
                     else if (option.emoji && !option.emoji.id) delete option.emoji;
