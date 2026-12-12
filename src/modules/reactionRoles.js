@@ -85,7 +85,8 @@ async function openBuilder(i) {
   const id = randomUUID().replace(/-/g, '').slice(0, 16);
   const session = { id, ownerId: i.user.id, guildId: i.guild.id, channelId: channel.id, mode: 'multiple', mappings: [], createdAt: Date.now() };
   sessions.set(id, session);
-  await i.reply({ embeds: [sessionEmbed(session)], components: sessionComponents(session), flags: EPHEMERAL });
+  const builderEmbed = await decorateStarryEmbed(sessionEmbed(session), i.guild, 'reaction-roles');
+  await i.reply({ embeds: [builderEmbed], components: sessionComponents(session), flags: EPHEMERAL });
   session.builderMessage = await i.fetchReply().catch(() => null);
   return;
 }
@@ -116,6 +117,7 @@ async function publish(i, session) {
   await i.deferReply({ flags: EPHEMERAL });
   let message;
   try {
+    await decorateStarryEmbed(embed, i.guild, 'reaction-roles');
     message = await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
     for (const mapping of session.mappings) await message.react(mapping.reaction);
     db.setReactionRolePanel(i.guild.id, message.id, {
@@ -233,7 +235,8 @@ module.exports = client => {
       }
       if (action === 'mode') {
         session.mode = session.mode === 'single' ? 'multiple' : 'single';
-        return i.update({ embeds: [sessionEmbed(session)], components: sessionComponents(session) });
+        const updatedEmbed = await decorateStarryEmbed(sessionEmbed(session), i.guild, 'reaction-roles');
+        return i.update({ embeds: [updatedEmbed], components: sessionComponents(session) });
       }
       if (action === 'publish') return publish(i, session);
       if (action === 'cancel') {
@@ -253,7 +256,8 @@ module.exports = client => {
         const me = i.guild.members.me || await i.guild.members.fetchMe();
         if (role.position >= me.roles.highest.position) throw new Error(`Move my highest role above <@&${role.id}> first.`);
         session.mappings.push({ emoji: parsed.display, reaction: parsed.reaction, emojiKey: parsed.key, roleId: role.id, roleName: role.name, animated: parsed.animated });
-        await session.builderMessage?.edit({ embeds: [sessionEmbed(session)], components: sessionComponents(session) }).catch(() => {});
+        const updatedEmbed = await decorateStarryEmbed(sessionEmbed(session), i.guild, 'reaction-roles');
+        await session.builderMessage?.edit({ embeds: [updatedEmbed], components: sessionComponents(session) }).catch(() => {});
         return i.reply({ content: `Added ${parsed.display} → <@&${role.id}>.`, flags: EPHEMERAL });
       } catch (error) {
         return i.reply({ content: `❌ ${error.message}`, flags: EPHEMERAL });
