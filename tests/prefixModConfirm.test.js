@@ -54,11 +54,14 @@ assert.equal(confirmData.thumbnail, undefined);
 assert.equal(confirmData.color, Number.parseInt('F28C28', 16), 'pending confirmation uses the Starry orange accent');
 assert.equal(confirmData.thumbnail, undefined, 'confirmation should not display a large action image');
 assert.ok(confirmData.fields.some(f => f.name === 'User'));
+const prefixUserField = confirmData.fields.find(f => f.name === 'User');
+assert.ok(prefixUserField.value.includes('• **ID:** `123`'));
 assert.ok(confirmData.fields.some(f => f.name === 'Moderator'));
 assert.ok(confirmData.fields.some(f => f.name === 'Reason' && f.value.includes('rule breaking')));
 
 const yesEmbed = buildOutcomeEmbed({ action: 'kick', verdict: 'yes', target, moderator, reason: 'r', caseId: 7 });
 assert.equal(yesEmbed.data.author.name, 'Member Kicked');
+assert.ok(yesEmbed.data.fields.find(f => f.name === 'User').value.includes('• **ID:** `123`'));
 assert.ok(!yesEmbed.data.fields.some(f => /[👤🛡️📝]/u.test(f.name)));
 assert.equal(yesEmbed.data.thumbnail, undefined);
 const noEmbed = buildOutcomeEmbed({ action: 'kick', verdict: 'no', target, moderator, reason: 'r', caseId: 7 });
