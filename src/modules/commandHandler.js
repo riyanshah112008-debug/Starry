@@ -27,6 +27,27 @@ const User = require('../models/User');
 const { buildBirthdayFilter } = require('../utils/discordSnowflake');
 const { registerInteractionHandler } = require('../utils/interactionHandler');
 const { isExecutableCommand } = require('../utils/prefixCommandGuard');
+const { decorateStarryPayload } = require('../utils/starryEmbedEmojis');
+
+function installStarryInteractionPayloadNormalizer(interaction) {
+    if (!interaction?.guild || interaction._starryPayloadNormalizerInstalled) return;
+    try {
+        Object.defineProperty(interaction, '_starryPayloadNormalizerInstalled', { value: true, configurable: false });
+        for (const method of ['reply', 'editReply', 'followUp', 'update']) {
+            if (typeof interaction[method] !== 'function') continue;
+            const original = interaction[method].bind(interaction);
+            interaction[method] = async (payload, ...args) => {
+                let normalized = payload;
+                if (normalized && typeof normalized === 'object') {
+                    try { normalized = await decorateStarryPayload(normalized, interaction.guild); } catch (_) {}
+                }
+                return original(normalized, ...args);
+            };
+        }
+    } catch (error) {
+        console.warn('[Starry Emojis] Native interaction normalization unavailable:', error?.name || 'Error');
+    }
+}
 
 // Guild Prefix In-Memory Cache
 const guildPrefixCache = new Map();
@@ -511,6 +532,7 @@ NaN
 
         registerInteractionHandler(client, 'command-registry', async (interaction) => {
             if (!interaction) return;
+            installStarryInteractionPayloadNormalizer(interaction);
 
             // 🛡️ Interaction Deduplication Guard (Ultra-Fast 0ms In-Memory Guard)
             if (executedInteractionIds.has(interaction.id)) return;
