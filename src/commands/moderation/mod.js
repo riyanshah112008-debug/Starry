@@ -147,9 +147,10 @@ function buildStarryLogEmbed({ title, color, target, moderator, reason, duration
     });
     embed.setTimestamp();
 
-    // Every log embed carries its feature icon; unknown titles fall back
-    // to the generic moderation shield so none render bare.
-    return applyEmbedIcon(embed, LOG_ICONS[title] || 'mod-action');
+    // Use the server's custom emoji ID in the author line. No PNG attachment
+    // is sent, preventing a large standalone gavel image below the embed.
+    embed.iconFiles = [];
+    return embed;
 }
 
 // ==========================================
@@ -253,13 +254,13 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, dur
     const embed = new EmbedBuilder().setColor(color).setAuthor({ name: `${actionEmoji}${actionEmoji ? ' ' : ''}${authorName}` });
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${tag}\`)`, inline: false });
     }
     if (moderator) {
-        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'moderator', 'Moderator'), value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'reason', 'Reason'), value: `>>> ${reason}`, inline: false });
     }
     if (duration) embed.addFields({ name: formatEmojiLabel(emojis, 'duration', 'Duration'), value: `\`${duration}\``, inline: true });
     if (caseId) embed.addFields({ name: formatEmojiLabel(emojis, 'case', 'Case ID'), value: `\`#${caseId}\``, inline: true });
