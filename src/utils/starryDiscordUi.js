@@ -21,6 +21,8 @@ function inferStarryEmojiKey(value, fallback = 'features') {
         [/\bwarn|warning\b/, 'warn-user'], [/\bmoderation|mod panel|mod action\b/, 'mod-action'], [/\bmoderator|security|anti.?nuke|raid|nuke\b/, 'security'],
         [/\breason|edit|nickname|rename\b/, 'edit'], [/\bcase|log|audit\b/, 'logs'],
         [/\buser|member|avatar|profile|whois|host|claimer|sender\b/, 'user-info'],
+        [/\bsocial\b|\barcade\b|\bgame\b/, 'magic'], [/\beconomy\b|\bvanity\b|\bbooster\b/, 'gift'],
+        [/\butility\b/, 'help'], [/\bsystems?\b|multi.?bot/, 'features'],
         [/\bduration|expires|time\b/, 'timeout'], [/\brole\b/, 'manage-roles'],
         [/\bserver|guild|channel|lockdown|unlock\b/, 'manage-server'],
         [/\bverification|verified|verify|captcha\b/, 'verify'],
@@ -104,11 +106,13 @@ function sanitizeEmbed(embed, emojis) {
 
     const title = typeof data.title === 'string' ? data.title : '';
     const token = emojiToken(emojis, key);
-    if (token && title.trim() && !/^<a?:[a-zA-Z0-9_]{2,32}:\d{17,20}>/.test(title)) {
+    if (token && title.trim() && !title.startsWith(token)) {
         setEmbedText(embed, data, 'title', (token + ' ' + title).slice(0, 256));
     } else if (token && !title.trim() && typeof data.description === 'string' && data.description.trim() &&
-        !/^<a?:[a-zA-Z0-9_]{2,32}:\d{17,20}>/.test(data.description)) {
+        !data.description.startsWith(token)) {
         setEmbedText(embed, data, 'description', (token + ' ' + data.description).slice(0, 4096));
+    } else if (token && !title.trim() && !String(data.description || '').trim()) {
+        setEmbedText(embed, data, 'title', token);
     }
 }
 
