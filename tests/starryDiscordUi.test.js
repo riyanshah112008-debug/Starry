@@ -76,7 +76,7 @@ const guild = {
     client.guilds = { cache: new Map([[guild.id, guild]]) };
     installStarryDiscordUi(client);
 
-    const directEmbed = new EmbedBuilder().setTitle('🎵 Direct channel message');
+    const directEmbed = new EmbedBuilder().setTitle('🎵 Music direct channel message');
     await channel.send({ embeds: [directEmbed] });
     assert.ok(directEmbed.data.title.startsWith('<:starry_music:'));
     assert.ok(!/[🎵]/u.test(directEmbed.data.title));
@@ -89,7 +89,7 @@ const guild = {
         replied: false
     };
     client.emit('interactionCreate', interaction);
-    const slashEmbed = new EmbedBuilder().setTitle('🎁 Native slash response');
+    const slashEmbed = new EmbedBuilder().setTitle('🎁 Gift native slash response');
     await interaction.reply({ embeds: [slashEmbed] });
     assert.ok(slashEmbed.data.title.startsWith('<:starry_gift:'));
     assert.ok(!/[🎁]/u.test(slashEmbed.data.title));
