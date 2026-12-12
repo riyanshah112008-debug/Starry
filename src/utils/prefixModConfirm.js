@@ -128,7 +128,7 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId,
 
     const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
     if (target) {
-        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${targetTag(target)}\`)`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${targetTag(target)}\`) • **ID:** \`${target.id}\``, inline: false });
     }
     if (moderator) {
         embed.addFields({
