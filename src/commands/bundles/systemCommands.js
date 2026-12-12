@@ -24,6 +24,7 @@ const levelingModule = require('../../modules/leveling');
 const ServerSettings = require('../../models/ServerSettings');
 const automodHelper = require('../../utils/automodHelper');
 const { requireDiscordSnowflake } = require('../../utils/discordSnowflake');
+const { decorateStarryEmbed } = require('../../utils/starryEmbedEmojis');
 
 function hasManagePerms(ctx) {
     if (!ctx.guild) return false;
@@ -74,9 +75,10 @@ const loggingPanelCommand = {
             if (!masterEnabled) lines.push('', '⏸️ **All Starry logging is paused.** Category preferences below are saved and will resume only when master logging is enabled.');
             lines.push('', '**Destinations**');
             for (const key of Object.keys(fields)) lines.push('• **' + labels[key] + ':** ' + (s[fields[key]] ? '<#' + s[fields[key]] + '>' : 'Auto-detect / not set'));
-            const embed = new EmbedBuilder().setColor(s.enabled === false ? '#ED4245' : '#5865F2').setTitle('📜 Starry Logging Control Center')
+            const embed = new EmbedBuilder().setColor(s.enabled === false ? '#ED4245' : '#5865F2').setTitle('Starry Logging Control Center')
                 .setDescription(lines.join('\n')).addFields({ name: 'Wick migration', value: 'Use **Disable All Starry Logs** to stop Starry audit messages while keeping moderation, AutoMod and security features running.' })
                 .setFooter({ text: 'Only server managers can change these settings.' });
+            await decorateStarryEmbed(embed, guild, 'logs');
             const master = new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId('logging_master_off').setLabel('Disable All Starry Logs').setStyle(ButtonStyle.Danger),
                 new ButtonBuilder().setCustomId('logging_master_on').setLabel('Enable Starry Logs').setStyle(ButtonStyle.Success)
@@ -227,7 +229,7 @@ const modulesPanelCommand = {
             lines.push('', 'Changes are saved to the server settings and applied by the live AutoMod and logging handlers.');
             const embed = new EmbedBuilder()
                 .setColor('#5865F2')
-                .setTitle('⚙️ Starry Module Control Center')
+                .setTitle('Starry Module Control Center')
                 .setDescription(lines.join('\n'))
                 .setFooter({ text: 'Manage Server required • Only the panel creator can use these controls' });
             const button = (id, label, active, danger = false) => new ButtonBuilder()
@@ -252,6 +254,7 @@ const modulesPanelCommand = {
                 button('modules_log_server', 'Server logs', logging.serverEnabled !== false),
                 button('modules_log_ai', 'AI logs', logging.aiEnabled === true)
             );
+            await decorateStarryEmbed(embed, ctx.guild, 'features');
             return { embeds: [embed], components: [row1, row2, row3, row4] };
         };
 
