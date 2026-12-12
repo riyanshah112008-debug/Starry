@@ -1,0 +1,54 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const {
+    EMOJI_SPECS,
+    ensureModerationEmojis,
+    emojiToken,
+    formatEmojiLabel
+} = require('../src/utils/moderationEmojis');
+
+(async () => {
+    const entries = EMOJI_SPECS.map((spec, index) => [
+        String(100000000000000000 + index),
+        { id: String(100000000000000000 + index), name: spec.name }
+    ]);
+    let createCalls = 0;
+    let fetchCalls = 0;
+    const guild = {
+        id: 'guild-test',
+        emojis: {
+            cache: new Map(entries),
+            async fetch() {
+                fetchCalls += 1;
+                return new Map(entries);
+            },
+            async create() {
+                createCalls += 1;
+                throw new Error('Starry must never upload emojis automatically');
+            }
+        }
+    };
+
+    const emojis = await ensureModerationEmojis(guild);
+    assert.equal(fetchCalls, 1);
+    assert.equal(createCalls, 0);
+    assert.equal(emojis.user, '<:user_info:100000000000000000>');
+    assert.equal(emojis.moderator, '<:security:100000000000000001>');
+    assert.equal(emojis.reason, '<:edit:100000000000000002>');
+    assert.equal(emojiToken(emojis, 'ban'), '<:ban:100000000000000005>');
+    assert.equal(formatEmojiLabel(emojis, 'user', 'User'), '<:user_info:100000000000000000> User');
+
+    const missing = await ensureModerationEmojis({
+        id: 'guild-missing',
+        emojis: { cache: new Map(), async fetch() { return new Map(); } }
+    });
+    assert.equal(emojiToken(missing, 'user'), '');
+    assert.equal(formatEmojiLabel(missing, 'user', 'User'), 'User');
+    assert.equal(createCalls, 0);
+
+    console.log('Server-only moderation emoji tests passed.');
+})().catch(error => {
+    console.error(error);
+    process.exit(1);
+});
