@@ -1,5 +1,5 @@
 'use strict';
-const { ensureModerationEmojis, getCachedModerationEmojis, emojiToken } = require('./moderationEmojis');
+const { ensureModerationEmojis, emojiToken } = require('./moderationEmojis');
 
 const UNICODE_EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D\u20E3\u{1F1E6}-\u{1F1FF}]/gu;
 const PATCHED = Symbol('starryDiscordUiPatched');
@@ -160,7 +160,7 @@ async function sanitizeStarryPayload(payload, guild = null) {
     if (!payload || typeof payload !== 'object') return payload;
     const hasUi = (Array.isArray(payload.embeds) && payload.embeds.length > 0) ||
         (Array.isArray(payload.components) && payload.components.length > 0);
-    const emojis = guild && hasUi ? getCachedModerationEmojis(guild) : Object.freeze({});
+    const emojis = guild && hasUi ? await ensureModerationEmojis(guild) : Object.freeze({});
     if (Array.isArray(payload.embeds)) {
         for (const embed of payload.embeds) sanitizeEmbed(embed, emojis);
     }
