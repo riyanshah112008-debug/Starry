@@ -261,7 +261,7 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    // Keep the action icon for all outcomes; the embed colour communicates
+    // Keep the outcome card compact; embed colour communicates
     // whether the action succeeded, was cancelled, or expired.
     embed.iconFiles = [];
     return embed;
