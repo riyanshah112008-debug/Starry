@@ -10,7 +10,13 @@ const EMOJI_SPECS = Object.freeze([
     Object.freeze({ key: 'case', name: 'logs' }),
     Object.freeze({ key: 'ban', name: 'ban' }),
     Object.freeze({ key: 'kick', name: 'kick' }),
-    Object.freeze({ key: 'unban', name: 'unban' })
+    Object.freeze({ key: 'unban', name: 'unban' }),
+    Object.freeze({ key: 'warn', name: 'warn' }),
+    Object.freeze({ key: 'untimeout', name: 'untimeout' }),
+    Object.freeze({ key: 'mod-action', name: 'mod_action' }),
+    Object.freeze({ key: 'delete', name: 'delete' }),
+    Object.freeze({ key: 'lockdown', name: 'lockdown' }),
+    Object.freeze({ key: 'unlock', name: 'unlock' })
 ]);
 
 const guildEmojiJobs = new Map();
