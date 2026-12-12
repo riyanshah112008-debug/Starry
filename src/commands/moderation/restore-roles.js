@@ -24,9 +24,8 @@ async function resolveTargetId(ctx, sub) {
         return ctx.options.getUser('target')?.id || null;
     }
     // Prefix mode: skip the subcommand keyword if present, then take the first mention/ID.
-    let start = sub === 'restore' || (ctx.args[0] || '').toLowerCase() === 'history' ? 1 : 0;
-    // If the user typed ",restore-roles history @user", args[0] was 'history'.
-    if ((ctx.args[0] || '').toLowerCase() === 'history') start = 1;
+    const first = (ctx.args[0] || '').toLowerCase();
+    const start = first === 'restore' || first === 'history' ? 1 : 0;
     for (let i = start; i < ctx.args.length; i++) {
         const id = parseDiscordUserId(String(ctx.args[i] || ''));
         if (id) return id;
