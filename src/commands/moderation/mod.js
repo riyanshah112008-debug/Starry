@@ -33,11 +33,9 @@ const LOG_ICONS = {
     'Nickname Updated': 'edit'
 };
 
-// Attaches the matching Starry icon as the small embed-author icon beside
-// the title and exposes the
-// attachment on `embed.iconFiles` so every send site can pass
-// `files: embed.iconFiles`. Embeds without a matching icon carry an empty
-// array, so `files: embed.iconFiles` is always safe.
+// Places the matching Starry icon in the embed thumbnail slot. Discord renders
+// attachment-backed thumbnails inside the embed instead of as a standalone
+// message image. Send sites must still include `files: embed.iconFiles`.
 function applyEmbedIcon(embed, iconName) {
     try {
         if (iconName && hasIcon(iconName)) {
@@ -46,7 +44,7 @@ function applyEmbedIcon(embed, iconName) {
             // attachment:// for author icon_url), not a large thumbnail.
             const author = embed.data.author;
             if (author && author.name) {
-                embed.setAuthor({ name: author.name, url: author.url, iconURL: `attachment://${attachment.name}` });
+                embed.setThumbnail(`attachment://${attachment.name}`);
                 embed.iconFiles = [attachment];
             }
             return embed;
@@ -106,34 +104,34 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
     const embed = new EmbedBuilder()
         .setColor(color || '#ED4245')
         .setAuthor({ 
-            name: `${emoji ? emoji + ' ' : ''}${title}`, 
+            name: title, 
             iconURL: safeIcon(targetAvatar)
         });
 
     if (target) {
         const targetTag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
         const targetId = target.id || 'N/A';
-        embed.addFields({ name: '👤 Target User', value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
+        embed.addFields({ name: 'Target User', value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
     }
 
     const modValue = parseModeratorDisplay(moderator, reason, guild);
-    embed.addFields({ name: '🛡️ Moderator', value: modValue, inline: false });
+    embed.addFields({ name: 'Moderator', value: modValue, inline: false });
 
     if (caseId) {
-        embed.addFields({ name: '🏷️ Case ID', value: `\`#${caseId}\``, inline: true });
+        embed.addFields({ name: 'Case ID', value: `\`#${caseId}\``, inline: true });
     }
 
     if (duration) {
-        embed.addFields({ name: '⏳ Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: 'Duration', value: `\`${duration}\``, inline: true });
     }
 
     if (expiresAt) {
         const timestamp = Math.floor(new Date(expiresAt).getTime() / 1000);
-        embed.addFields({ name: '⏰ Until', value: `<t:${timestamp}:F> (<t:${timestamp}:R>)`, inline: true });
+        embed.addFields({ name: 'Until', value: `<t:${timestamp}:F> (<t:${timestamp}:R>)`, inline: true });
     }
 
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: 'Reason', value: `>>> ${reason}`, inline: false });
     }
 
     if (extraFields.length > 0) {
@@ -163,9 +161,9 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
 const WICK_CONFIRM_TIMEOUT_MS = 60000;
 
 const WICK_ACTIONS = {
-    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned', icon: 'ban' },
-    kick: { emoji: '👞', label: 'Member Kick', pastTitle: 'Member Kicked', icon: 'kick' },
-    timeout: { emoji: '⏳', label: 'Member Timeout', pastTitle: 'Member Timed Out', icon: 'timeout' }
+    ban: { label: 'Member Ban', pastTitle: 'Member Banned', icon: 'ban' },
+    kick: { label: 'Member Kick', pastTitle: 'Member Kicked', icon: 'kick' },
+    timeout: { label: 'Member Timeout', pastTitle: 'Member Timed Out', icon: 'timeout' }
 };
 
 function formatWickDuration(totalMinutes) {
@@ -193,7 +191,7 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
 
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
+        embed.addFields({ name: 'User', value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
     }
     if (moderator) {
         embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
@@ -236,13 +234,13 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
     let authorName;
     let color;
     if (verdict === 'save') {
-        authorName = `${spec.emoji} ${spec.pastTitle}`;
+        authorName = spec.pastTitle;
         color = '#2ECC71';
     } else if (verdict === 'cancel') {
-        authorName = `🚫 ${spec.label} Cancelled`;
+        authorName = `${spec.label} Cancelled`;
         color = '#ED4245';
     } else if (verdict === 'expired') {
-        authorName = '⌛ Confirmation Expired — no action taken';
+        authorName = 'Confirmation Expired — no action taken';
         color = '#747F8D';
     } else {
         throw new Error(`Unknown confirmation verdict: ${verdict}`);
@@ -261,9 +259,9 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    // Green (passed) keeps the action icon; cancelled/expired embeds carry no
-    // icon so the red/grey side colour alone signals the outcome.
-    return applyEmbedIcon(embed, verdict === 'save' ? spec.icon : null);
+    // Keep the action icon for all outcomes; the embed colour communicates
+    // whether the action succeeded, was cancelled, or expired.
+    return applyEmbedIcon(embed, spec.icon);
 }
 
 // Fully synchronous: every spawned promise carries its own .catch, so no
