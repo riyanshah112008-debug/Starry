@@ -1,22 +1,56 @@
 'use strict';
 
-// Exact custom emoji names to add to the server. This module only reads
+// All server emoji names imported from the Starry pack. Starry only reads
 // the guild's emoji IDs; it never creates or uploads Discord emojis.
 const EMOJI_SPECS = Object.freeze([
-    Object.freeze({ key: 'user', name: 'user_info' }),
-    Object.freeze({ key: 'moderator', name: 'security' }),
-    Object.freeze({ key: 'reason', name: 'edit' }),
-    Object.freeze({ key: 'duration', name: 'timeout' }),
-    Object.freeze({ key: 'case', name: 'logs' }),
-    Object.freeze({ key: 'ban', name: 'ban' }),
-    Object.freeze({ key: 'kick', name: 'kick' }),
-    Object.freeze({ key: 'unban', name: 'unban' }),
-    Object.freeze({ key: 'warn', name: 'warn' }),
-    Object.freeze({ key: 'untimeout', name: 'untimeout' }),
-    Object.freeze({ key: 'mod-action', name: 'mod_action' }),
-    Object.freeze({ key: 'delete', name: 'delete' }),
-    Object.freeze({ key: 'lockdown', name: 'lockdown' }),
-    Object.freeze({ key: 'unlock', name: 'unlock' })
+    Object.freeze({ key: 'ban', name: 'starry_ban' }),
+    Object.freeze({ key: 'kick', name: 'starry_kick' }),
+    Object.freeze({ key: 'unban', name: 'starry_unban' }),
+    Object.freeze({ key: 'mute', name: 'starry_mute' }),
+    Object.freeze({ key: 'unmute', name: 'starry_unmute' }),
+    Object.freeze({ key: 'warn', name: 'starry_warn' }),
+    Object.freeze({ key: 'timeout', name: 'starry_timeout' }),
+    Object.freeze({ key: 'untimeout', name: 'starry_untimeout' }),
+    Object.freeze({ key: 'mod-action', name: 'starry_mod_action' }),
+    Object.freeze({ key: 'manage-user', name: 'starry_manage_user' }),
+    Object.freeze({ key: 'manage-roles', name: 'starry_manage_roles' }),
+    Object.freeze({ key: 'manage-server', name: 'starry_manage_server' }),
+    Object.freeze({ key: 'lockdown', name: 'starry_lockdown' }),
+    Object.freeze({ key: 'unlock', name: 'starry_unlock' }),
+    Object.freeze({ key: 'delete', name: 'starry_delete' }),
+    Object.freeze({ key: 'edit', name: 'starry_edit' }),
+    Object.freeze({ key: 'verify', name: 'starry_verify' }),
+    Object.freeze({ key: 'security', name: 'starry_security' }),
+    Object.freeze({ key: 'logs', name: 'starry_logs' }),
+    Object.freeze({ key: 'announcement', name: 'starry_announcement' }),
+    Object.freeze({ key: 'giveaway', name: 'starry_giveaway' }),
+    Object.freeze({ key: 'starboard', name: 'starry_starboard' }),
+    Object.freeze({ key: 'birthday', name: 'starry_birthday' }),
+    Object.freeze({ key: 'confession', name: 'starry_confession' }),
+    Object.freeze({ key: 'ticket', name: 'starry_ticket' }),
+    Object.freeze({ key: 'premium', name: 'starry_premium' }),
+    Object.freeze({ key: 'music', name: 'starry_music' }),
+    Object.freeze({ key: 'dj', name: 'starry_dj' }),
+    Object.freeze({ key: 'reaction-roles', name: 'starry_reaction_roles' }),
+    Object.freeze({ key: 'leveling', name: 'starry_leveling' }),
+    Object.freeze({ key: 'automod', name: 'starry_automod' }),
+    Object.freeze({ key: 'ai-features', name: 'starry_ai_features' }),
+    Object.freeze({ key: 'features', name: 'starry_features' }),
+    Object.freeze({ key: 'user-info', name: 'starry_user_info' }),
+    Object.freeze({ key: 'help', name: 'starry_help' }),
+    Object.freeze({ key: 'warn-user', name: 'starry_warn_user' }),
+    Object.freeze({ key: 'link', name: 'starry_link' }),
+    Object.freeze({ key: 'media', name: 'starry_media' }),
+    Object.freeze({ key: 'gift', name: 'starry_gift' }),
+    Object.freeze({ key: 'magic', name: 'starry_magic' }),
+    // Imported preview.png is also present in the server, but is not a feature icon.
+    Object.freeze({ key: 'preview', name: 'preview' }),
+    // Semantic aliases let existing moderation builders use readable field keys.
+    Object.freeze({ key: 'user', name: 'starry_user_info' }),
+    Object.freeze({ key: 'moderator', name: 'starry_security' }),
+    Object.freeze({ key: 'reason', name: 'starry_edit' }),
+    Object.freeze({ key: 'duration', name: 'starry_timeout' }),
+    Object.freeze({ key: 'case', name: 'starry_logs' })
 ]);
 
 const guildEmojiJobs = new Map();
@@ -60,10 +94,9 @@ async function ensureModerationEmojis(guild) {
             }
         }
 
-        const result = Object.freeze({ ...emojiMap });
-        return result;
+        return Object.freeze({ ...emojiMap });
     })().catch(error => {
-        console.warn('[Starry Moderation Emojis] Could not read server emoji IDs:', error?.name || 'Error');
+        console.warn('[Starry Emojis] Could not read server emoji IDs:', error?.name || 'Error');
         return EMPTY_EMOJIS;
     }).finally(() => {
         guildEmojiJobs.delete(guild.id);
