@@ -579,6 +579,7 @@ const commands = [
                 new ButtonBuilder().setCustomId('giveaway_enter').setLabel('Enter Giveaway (0)').setEmoji('🎉').setStyle(ButtonStyle.Primary)
             );
 
+            await decorateStarryEmbed(embed, ctx.guild, 'giveaway');
             const msg = await ctx.channel.send({ embeds: [embed], components: [row] });
             const participants = new Set();
 
@@ -698,6 +699,7 @@ const commands = [
                     .setFooter({ text: 'Starry Ticket Engine • High Lifetime 24/7' })
                     .setTimestamp();
 
+                await decorateStarryEmbed(confirmEmbed, ctx.guild, 'ticket');
                 if (ctx.isSlash) {
                     return ctx.reply({ embeds: [confirmEmbed], ephemeral: true });
                 } else if (targetChannel.id === ctx.channel.id) {
