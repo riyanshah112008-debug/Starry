@@ -175,3 +175,6 @@ module.exports = {
         return ctx.reply({ embeds: [embed] });
     }
 };
+
+module.exports.resolveTargetId = resolveTargetId;
+module.exports.resolveSubcommand = resolveSubcommand;
