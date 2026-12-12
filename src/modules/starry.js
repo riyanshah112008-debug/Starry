@@ -1208,8 +1208,8 @@ module.exports = async (client) => {
 
                 const embed = createStarryLogEmbed({
                     title: 'Member Banned',
-                    emoji: '🔨',
-                    color: '#ED4245',
+                    emoji: '',
+                    color: '#F59A45',
                     target: targetUser,
                     moderator: message.author,
                     reason: reason,
