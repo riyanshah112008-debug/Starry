@@ -112,8 +112,6 @@ const guild = {
     assert.equal(helpButtons[0].emoji.name, 'starry_music');
     assert.equal(helpButtons[1].emoji.name, 'starry_mod_action');
 
-    const { EventEmitter } = require('node:events');
-    const { installStarryDiscordUi } = require('../src/utils/starryDiscordUi');
     const sendChannel = {
         guild,
         send: async payload => payload
