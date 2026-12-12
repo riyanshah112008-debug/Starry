@@ -83,10 +83,10 @@ function sanitizeEmbed(embed, emojis) {
     if (!data || typeof data !== 'object') return;
     const originalTitle = typeof data.title === 'string' ? data.title : '';
     const originalDescription = typeof data.description === 'string' ? data.description : '';
-    const fieldsText = Array.isArray(data.fields) ? data.fields.map(function (field) {
-        return String(field.name || '') + ' ' + String(field.value || '');
-    }).join(' ') : '';
-    const key = inferStarryEmojiKey(originalTitle + ' ' + originalDescription + ' ' + fieldsText);
+    // The main card icon comes from its title/description only. Field labels
+    // are mapped independently below, so "Host" or "Duration" cannot override
+    // a giveaway/music/security card's primary feature icon.
+    const key = inferStarryEmojiKey(originalTitle + ' ' + originalDescription + ' ' + (data.author?.name || ''));
 
     ['title', 'description'].forEach(function (field) {
         if (typeof data[field] === 'string') setEmbedText(embed, data, field, stripDiscordEmoji(data[field]));
