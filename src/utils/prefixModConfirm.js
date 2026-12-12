@@ -10,7 +10,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 
 const { hasIcon, iconAttachment } = require('./embedIcons');
 
-const CONFIRM_TIMEOUT_MS = 60000;
+const CONFIRM_TIMEOUT_MS = 5 * 60 * 1000;
 
 const CONFIRM_ACTIONS = {
     ban: { label: 'Member Ban', pastTitle: 'Member Banned', icon: 'ban' },
@@ -57,6 +57,7 @@ function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild })
     const spec = getConfirmAction(action);
 
     const embed = new EmbedBuilder()
+        .setColor('#F28C28')
         .setAuthor({
             name: `${spec.label} Confirmation`,
             iconURL: typeof guild?.iconURL === 'function' ? (guild.iconURL({ dynamic: true }) || undefined) : undefined
@@ -64,25 +65,26 @@ function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild })
 
     if (target) {
         embed.addFields({
-            name: 'User',
+            name: '👤 User',
             value: `<@${target.id}> (\`${targetTag(target)}\`)\n**User ID:** \`${target.id}\``,
             inline: false
         });
     }
     if (moderator) {
         embed.addFields({
-            name: 'Moderator',
+            name: '🛡️ Moderator',
             value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`,
             inline: false
         });
     }
     if (reason) {
-        embed.addFields({ name: 'Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
     }
 
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    return applyEmbedIcon(embed, spec.icon);
+    embed.iconFiles = [];
+    return embed;
 }
 
 function buildConfirmComponents(caseId, action) {
@@ -139,8 +141,9 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId 
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    // Keep the action icon for every outcome; embed colour signals the verdict.
-    return applyEmbedIcon(embed, spec.icon);
+    // Keep the outcome card compact; embed colour signals the verdict.
+    embed.iconFiles = [];
+    return embed;
 }
 
 // Fully synchronous collector callbacks: every spawned promise carries its

@@ -94,7 +94,7 @@ function parseModeratorDisplay(moderator, reason, guild) {
     return `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`) [Bot]`;
 }
 
-function formatStarryLogEmbed({ title, emoji, color, target, moderator, reason, duration, expiresAt, extraFields = [], guild }) {
+function formatStarryLogEmbed({ title, color, target, moderator, reason, duration, expiresAt, extraFields = [], guild }) {
     const targetAvatar = target?.displayAvatarURL ? target.displayAvatarURL() : guild?.iconURL();
     const guildAvatar = guild?.iconURL();
 
@@ -219,7 +219,6 @@ module.exports = (client) => {
         const createdTimestamp = Math.floor(member.user.createdTimestamp / 1000);
         const embed = formatStarryLogEmbed({
             title: 'Member Joined',
-            emoji: '📥',
             color: '#2ECC71',
             target: member.user,
             extraFields: [
@@ -238,7 +237,6 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Member Left',
-            emoji: '📤',
             color: '#ED4245',
             target: member.user,
             extraFields: [
@@ -265,7 +263,6 @@ module.exports = (client) => {
             if (addedRoles.size > 0) {
                 const embed = formatStarryLogEmbed({
                     title: 'Member Granted Role(s)',
-                    emoji: '🛡️',
                     color: '#2ECC71',
                     target: newMember.user,
                     extraFields: [{ name: '➕ Added Role(s)', value: addedRoles.map(r => r.toString()).join(', '), inline: false }],
@@ -275,7 +272,6 @@ module.exports = (client) => {
             } else {
                 const embed = formatStarryLogEmbed({
                     title: 'Member Removed Role(s)',
-                    emoji: '🛑',
                     color: '#ED4245',
                     target: newMember.user,
                     extraFields: [{ name: '➖ Removed Role(s)', value: removedRoles.map(r => r.toString()).join(', '), inline: false }],
@@ -288,7 +284,6 @@ module.exports = (client) => {
         if (oldMember.nickname !== newMember.nickname) {
             const embed = formatStarryLogEmbed({
                 title: 'Member Nickname Changed',
-                emoji: '🏷️',
                 color: '#5865F2',
                 target: newMember.user,
                 extraFields: [
@@ -318,7 +313,6 @@ module.exports = (client) => {
 
             const embed = formatStarryLogEmbed({
                 title: 'Member Timed Out',
-                emoji: '⏰',
                 color: '#ED4245',
                 target: newMember.user,
                 moderator: executor,
@@ -341,7 +335,6 @@ module.exports = (client) => {
         if (!oldState.channelId && newState.channelId) {
             const embed = formatStarryLogEmbed({
                 title: 'Joined Voice Channel',
-                emoji: '🔊',
                 color: '#2ECC71',
                 target: user,
                 extraFields: [{ name: '🎙️ Voice Channel', value: `<#${newState.channelId}>`, inline: true }],
@@ -354,7 +347,6 @@ module.exports = (client) => {
         if (oldState.channelId && !newState.channelId) {
             const embed = formatStarryLogEmbed({
                 title: 'Left Voice Channel',
-                emoji: '🔇',
                 color: '#ED4245',
                 target: user,
                 extraFields: [{ name: '🎙️ Voice Channel', value: `<#${oldState.channelId}>`, inline: true }],
@@ -367,7 +359,6 @@ module.exports = (client) => {
         if (oldState.channelId && newState.channelId && oldState.channelId !== newState.channelId) {
             const embed = formatStarryLogEmbed({
                 title: 'Moved Voice Channel',
-                emoji: '🔀',
                 color: '#5865F2',
                 target: user,
                 extraFields: [
@@ -384,7 +375,6 @@ module.exports = (client) => {
             const action = newState.serverMute ? 'Muted' : newState.serverDeaf ? 'Deafened' : 'Unmuted/Undeafened';
             const embed = formatStarryLogEmbed({
                 title: `Staff Voice State: ${action}`,
-                emoji: '🎙️',
                 color: '#E91E63',
                 target: user,
                 extraFields: [{ name: '🎙️ Voice Channel', value: `<#${newState.channelId}>`, inline: true }],
@@ -450,7 +440,6 @@ module.exports = (client) => {
         const caseId = Math.floor(Math.random() * 90000) + 10000;
         const embed = formatStarryLogEmbed({
             title: 'Member Warned',
-            emoji: '⚠️',
             color: '#FEE75C',
             target: targetUser || { id: 'Unknown', tag: 'Warned Member' },
             moderator: humanModerator || message.author,
@@ -471,7 +460,6 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Message Deleted',
-            emoji: '🗑️',
             color: '#ED4245',
             target: message.author || { id: 'Unknown', tag: 'Unknown' },
             extraFields: [
@@ -498,7 +486,6 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Message Edited',
-            emoji: '✏️',
             color: '#FEE75C',
             target: newMessage.author,
             extraFields: [
@@ -567,7 +554,6 @@ module.exports = (client) => {
 
         const purgeEmbed = formatStarryLogEmbed({
             title: 'Bulk Messages Purged',
-            emoji: '🧹',
             color: '#FEE75C',
             target: null,
             moderator: executorUser,
@@ -590,7 +576,6 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Invite Code Created',
-            emoji: '🔗',
             color: '#5865F2',
             target: invite.inviter,
             extraFields: [
@@ -609,7 +594,6 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Invite Revoked / Expired',
-            emoji: '🗑️',
             color: '#ED4245',
             target: null,
             extraFields: [{ name: '🔑 Code', value: `\`${invite.code}\``, inline: true }],
@@ -626,7 +610,6 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Channel Created',
-            emoji: '📺',
             color: '#23A559',
             target: null,
             extraFields: [
@@ -646,7 +629,6 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Channel Deleted',
-            emoji: '🗑️',
             color: '#DA373C',
             target: null,
             extraFields: [
@@ -675,7 +657,6 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Member Banned',
-            emoji: '🔨',
             color: '#ED4245',
             target: ban.user,
             moderator: executor,
@@ -702,7 +683,6 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Member Unbanned',
-            emoji: '🔓',
             color: '#57F287',
             target: ban.user,
             moderator: executor,

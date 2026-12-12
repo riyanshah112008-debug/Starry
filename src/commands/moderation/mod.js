@@ -97,7 +97,7 @@ function parseModeratorDisplay(moderator, reason, guild) {
     return `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`) [Bot]`;
 }
 
-function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, duration, expiresAt, caseId, extraFields = [], guild }) {
+function buildStarryLogEmbed({ title, color, target, moderator, reason, duration, expiresAt, caseId, extraFields = [], guild }) {
     const targetAvatar = target?.displayAvatarURL ? target.displayAvatarURL() : guild?.iconURL();
     const guildAvatar = guild?.iconURL();
 
@@ -115,14 +115,14 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
     }
 
     const modValue = parseModeratorDisplay(moderator, reason, guild);
-    embed.addFields({ name: 'Moderator', value: modValue, inline: false });
+    embed.addFields({ name: '🛡️ Moderator', value: modValue, inline: false });
 
     if (caseId) {
         embed.addFields({ name: 'Case ID', value: `\`#${caseId}\``, inline: true });
     }
 
     if (duration) {
-        embed.addFields({ name: 'Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: '⏱️ Duration', value: `\`${duration}\``, inline: true });
     }
 
     if (expiresAt) {
@@ -131,7 +131,7 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
     }
 
     if (reason) {
-        embed.addFields({ name: 'Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
     }
 
     if (extraFields.length > 0) {
@@ -158,7 +158,7 @@ function buildStarryLogEmbed({ title, emoji, color, target, moderator, reason, d
 // Save button and a red Cancel button; only the commanding moderator may
 // press them and unanswered panels expire after 60 seconds.
 // ==========================================
-const WICK_CONFIRM_TIMEOUT_MS = 60000;
+const WICK_CONFIRM_TIMEOUT_MS = 5 * 60 * 1000;
 
 const WICK_ACTIONS = {
     ban: { label: 'Member Ban', pastTitle: 'Member Banned', icon: 'ban' },
@@ -187,25 +187,27 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
     const spec = getWickAction(action);
 
     const embed = new EmbedBuilder()
+        .setColor('#F28C28')
         .setAuthor({ name: `${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
 
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: 'User', value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
+        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
     }
     if (moderator) {
-        embed.addFields({ name: 'Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
     }
     if (duration) {
-        embed.addFields({ name: 'Duration', value: `\`${duration}\``, inline: true });
+        embed.addFields({ name: '⏱️ Duration', value: `\`${duration}\``, inline: true });
     }
     if (reason) {
-        embed.addFields({ name: 'Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
     }
 
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    return applyEmbedIcon(embed, spec.icon);
+    embed.iconFiles = [];
+    return embed;
 }
 
 function buildWickConfirmComponents(caseId, action) {
@@ -249,19 +251,20 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, cas
     const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: 'User', value: `<@${target.id}> (\`${tag}\`)`, inline: false });
+        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${tag}\`)`, inline: false });
     }
     if (moderator) {
-        embed.addFields({ name: 'Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
+        embed.addFields({ name: '🛡️ Moderator', value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
     }
     if (reason) {
-        embed.addFields({ name: 'Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    // Keep the action icon for all outcomes; the embed colour communicates
+    // Keep the outcome card compact; embed colour communicates
     // whether the action succeeded, was cancelled, or expired.
-    return applyEmbedIcon(embed, spec.icon);
+    embed.iconFiles = [];
+    return embed;
 }
 
 // Fully synchronous: every spawned promise carries its own .catch, so no
@@ -462,7 +465,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Banned',
-                        emoji: '🔨',
                         color: '#ED4245',
                         target: targetUser,
                         moderator: user,
@@ -491,7 +493,6 @@ module.exports = {
                     const targetUser = await client.users.fetch(userId).catch(() => ({ id: userId, tag: `User (${userId})` }));
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Unbanned',
-                        emoji: '🟢',
                         color: '#2ECC71',
                         target: targetUser,
                         moderator: user,
@@ -536,7 +537,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Kicked',
-                        emoji: '🚪',
                         color: '#DA373C',
                         target: targetUser,
                         moderator: user,
@@ -585,7 +585,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Timed Out',
-                        emoji: '⏰',
                         color: '#ED4245',
                         target: targetUser,
                         moderator: user,
@@ -614,7 +613,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Timeout Removed',
-                        emoji: '🔓',
                         color: '#2ECC71',
                         target: targetUser,
                         moderator: user,
@@ -645,7 +643,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Channel Messages Purged',
-                        emoji: '🧹',
                         color: '#FEE75C',
                         target: targetFilter || null,
                         moderator: user,
@@ -670,7 +667,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Member Warned',
-                        emoji: '⚠️',
                         color: '#FEE75C',
                         target: targetUser,
                         moderator: user,
@@ -702,7 +698,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Warnings Cleared',
-                        emoji: '🧹',
                         color: '#2ECC71',
                         target: targetUser,
                         moderator: user,
@@ -752,7 +747,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Channel Locked',
-                        emoji: '🔒',
                         color: '#ED4245',
                         target: null,
                         moderator: user,
@@ -776,7 +770,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Channel Unlocked',
-                        emoji: '🔓',
                         color: '#2ECC71',
                         target: null,
                         moderator: user,
@@ -805,7 +798,6 @@ module.exports = {
 
                     const logEmbed = buildStarryLogEmbed({
                         title: 'Nickname Updated',
-                        emoji: '🏷️',
                         color: '#5865F2',
                         target: targetUser,
                         moderator: user,
