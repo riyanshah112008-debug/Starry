@@ -1,6 +1,6 @@
 'use strict';
 
-// Starry moderation emoji/icon pack — name -> standalone SVG file path.
+// Starry moderation emoji/icon pack registry. ICON_PATHS maps the legacy SVG assets; the custom 40-image PNG pack is loaded from its ZIP by embedIcons.js.
 // Every icon is a self-contained 24x24 viewBox SVG with the matte
 // white-to-orange gradient inlined (no external references).
 //
@@ -13,7 +13,7 @@ const path = require('path');
 const svgDir = path.join(__dirname, 'svg');
 
 const ICON_NAMES = Object.freeze([
-    'ban', 'kick', 'unban', 'mute', 'unmute', 'warn', 'timeout', 'untimeout', 'mod-action', 'manage-user', 'manage-roles', 'manage-server', 'lockdown', 'unlock', 'delete', 'edit', 'verify', 'security', 'logs', 'announcement', 'giveaway', 'starboard', 'birthday', 'confession', 'ticket', 'premium', 'music', 'dj', 'reaction-roles', 'leveling', 'automod', 'ai-features'
+    'ban', 'kick', 'unban', 'mute', 'unmute', 'warn', 'timeout', 'untimeout', 'mod-action', 'manage-user', 'manage-roles', 'manage-server', 'lockdown', 'unlock', 'delete', 'edit', 'verify', 'security', 'logs', 'announcement', 'giveaway', 'starboard', 'birthday', 'confession', 'ticket', 'premium', 'music', 'dj', 'reaction-roles', 'leveling', 'automod', 'ai-features', 'features', 'user-info', 'help', 'warn-user', 'link', 'media', 'gift', 'magic'
 ]);
 
 const ICON_PATHS = Object.freeze({
