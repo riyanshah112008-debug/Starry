@@ -113,7 +113,7 @@ test('outcome embeds: save is green past-tense, cancel red, expired grey', () =>
 
     const expired = mod.buildWickOutcomeEmbed({ action: 'timeout', verdict: 'expired', caseId: 7 }).toJSON();
     assert.ok(expired.author.name.includes('Expired'));
-    assert.ok(!expired.fields || expired.fields.length === 0, 'expired panels carry no fields');
+    assert.deepEqual(expired.fields.map(field => field.name), ['Case ID'], 'expired panels only retain their case reference');
 });
 
 test('unknown actions and verdicts throw instead of silently misbehaving', () => {
