@@ -33,22 +33,24 @@ test('confirmation embed mirrors the Wick layout', () => {
     }).toJSON();
 
     assert.equal(embed.author.name, 'Member Ban Confirmation');
+    assert.equal(embed.color, 0xF28C28);
+    assert.equal(embed.thumbnail, undefined, 'confirmation should not display a large action image');
     assert.equal(embed.color, undefined, 'pending confirmation must not show an embed accent strip');
     const names = embed.fields.map(f => f.name);
-    assert.ok(names.includes('User'));
-    assert.ok(names.includes('Moderator'));
-    assert.ok(names.includes('Reason'));
-    const userField = embed.fields.find(f => f.name === 'User');
+    assert.ok(names.includes('👤 User'));
+    assert.ok(names.includes('🛡️ Moderator'));
+    assert.ok(names.includes('📝 Reason'));
+    const userField = embed.fields.find(f => f.name === '👤 User');
     assert.ok(userField.value.includes('<@123456789012345678>'));
     assert.ok(userField.value.includes('**User ID:** `123456789012345678`'));
-    const reasonField = embed.fields.find(f => f.name === 'Reason');
+    const reasonField = embed.fields.find(f => f.name === '📝 Reason');
     assert.equal(reasonField.value, '>>> NSFW user');
     assert.equal(embed.footer.text, 'Starry Moderation Engine • Case #54321');
 });
 
 test('confirmation embed shows duration only when provided', () => {
     const without = mod.buildWickConfirmEmbed({ action: 'ban', target: TARGET, caseId: 1 }).toJSON();
-    assert.ok(!without.fields.some(f => f.name === 'Duration'));
+    assert.ok(!without.fields.some(f => f.name === '⏱️ Duration'));
     const withDuration = mod.buildWickConfirmEmbed({
         action: 'timeout',
         target: TARGET,
@@ -103,7 +105,8 @@ test('only the commanding moderator may press the buttons', () => {
 test('outcome embeds: save is green past-tense, cancel red, expired grey', () => {
     const saved = mod.buildWickOutcomeEmbed({ action: 'ban', verdict: 'save', target: TARGET, caseId: 54321 }).toJSON();
     assert.equal(saved.author.name, 'Member Banned');
-    assert.ok(saved.fields.some(f => f.name === 'User'));
+    assert.ok(saved.fields.some(f => f.name === '👤 User'));
+    assert.equal(saved.thumbnail, undefined);
 
     const cancelled = mod.buildWickOutcomeEmbed({ action: 'kick', verdict: 'cancel', caseId: 7 }).toJSON();
     assert.equal(cancelled.author.name, 'Member Kick Cancelled');
