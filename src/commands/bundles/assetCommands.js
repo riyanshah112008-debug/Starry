@@ -8,7 +8,7 @@ const { promisify } = require('node:util');
 const { execFile } = require('node:child_process');
 const execFileAsync = promisify(execFile);
 const INPUT_LIMIT = 200 * 1024 * 1024, ZIP_LIMIT = 200 * 1024 * 1024;
-const EMOJI_LIMIT = 256 * 1024, STICKER_LIMIT = 512 * 1024, MAX_BATCH = 10;
+const EMOJI_LIMIT = 256 * 1024, STICKER_LIMIT = 512 * 1024, MAX_BATCH = 100;
 const ALLOWED = new Set(['.gif', '.png', '.apng', '.jpg', '.jpeg', '.webp']);
 
 function safeName(value, fallback = 'starry_asset') {
