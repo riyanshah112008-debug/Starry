@@ -17,6 +17,8 @@ const {
 const os = require('os');
 const config = require('../../config');
 const { requirePremium } = require('../../utils/premiumHelper');
+const { ensureModerationEmojis } = require('../../utils/moderationEmojis');
+const { decorateStarryEmbed } = require('../../utils/starryEmbedEmojis');
 
 // Channel message snipe memory cache
 const snipes = new Map();
@@ -196,7 +198,8 @@ const commands = [
             const prefix = config.DEFAULT_PREFIX || ',';
             const { buildCategoryEmbed, createHelpComponents } = require('../../utils/helpHelper');
 const components = createHelpComponents();
-            const replyMsg = await ctx.reply({ embeds: [buildCategoryEmbed('home', prefix)], components });
+            const emojiMap = await ensureModerationEmojis(ctx.guild);
+            const replyMsg = await ctx.reply({ embeds: [buildCategoryEmbed('home', prefix, emojiMap)], components });
 
             if (replyMsg && typeof replyMsg.createMessageComponentCollector === 'function') {
                 const collector = replyMsg.createMessageComponentCollector({ });
@@ -208,7 +211,7 @@ const components = createHelpComponents();
                         targetCat = i.customId.replace('help_btn_', '');
                     }
                     await i.update({ 
-                        embeds: [buildCategoryEmbed(targetCat, prefix)], 
+                        embeds: [buildCategoryEmbed(targetCat, prefix, await ensureModerationEmojis(i.guild))], 
                         components: createHelpComponents() 
                     }).catch(() => {});
                 });
