@@ -1,0 +1,61 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
+const { EMOJI_SPECS } = require('../src/utils/moderationEmojis');
+const { sanitizeStarryPayload, stripDiscordEmoji } = require('../src/utils/starryDiscordUi');
+
+const byName = new Map();
+EMOJI_SPECS.filter(spec => spec.name.startsWith('starry_')).forEach((spec, index) => {
+    const id = String(100000000000000000n + BigInt(index));
+    byName.set(spec.name, { id, name: spec.name });
+});
+const guild = {
+    id: '199999999999999999',
+    emojis: { cache: byName, fetch: async () => byName }
+};
+
+(async () => {
+    const embed = new EmbedBuilder()
+        .setAuthor({ name: '🛡️ Starry Security', iconURL: 'https://example.com/icon.png' })
+        .setTitle('🎁 Giveaway Created')
+        .setDescription('🎉 The giveaway is now active. ✅')
+        .addFields(
+            { name: '👤 Host', value: '🎊 <@123456789012345678>' },
+            { name: '⏱️ Duration', value: '🕒 1 hour' }
+        )
+        .setFooter({ text: '✅ Starry System' });
+
+    const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('music_play').setLabel('🎵 Music').setEmoji('🎵').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('help_btn_mod').setLabel('🛡️ Mod').setEmoji('🛡️').setStyle(ButtonStyle.Secondary)
+    );
+    const select = new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder().setCustomId('help_select').setPlaceholder('📂 Choose a category').addOptions([
+            { label: '🎵 Music', value: 'music', emoji: '🎵' },
+            { label: '🛡️ Moderation', value: 'mod', emoji: '🛡️' },
+            { label: '🛠️ Utility', value: 'util', emoji: '🛠️' }
+        ])
+    );
+
+    await sanitizeStarryPayload({ embeds: [embed], components: [row, select] }, guild);
+    const data = embed.toJSON();
+    assert.ok(data.title.startsWith('<:starry_giveaway:'));
+    assert.ok(!/[🎁🎉✅🛡️👤⏱️🕒]/u.test(data.title + data.description + data.author.name + data.footer.text + data.fields.map(f => f.name + f.value).join('')));
+    assert.ok(data.description.startsWith('The giveaway'));
+    assert.ok(data.fields.some(field => field.name.startsWith('<:starry_user_info:') && field.name.endsWith('Host')));
+    assert.ok(!data.author.name.includes('<:'));
+    const buttonData = row.toJSON().components;
+    assert.equal(buttonData[0].emoji.name, 'starry_music');
+    assert.equal(buttonData[0].label, 'Music');
+    assert.equal(buttonData[1].emoji.name, 'starry_mod_action');
+    assert.equal(buttonData[1].label, 'Mod');
+    const optionData = select.toJSON().components[0].options;
+    assert.equal(optionData[0].emoji.name, 'starry_music');
+    assert.equal(optionData[1].emoji.name, 'starry_mod_action');
+    assert.equal(optionData[2].emoji.name, 'starry_help');
+    assert.equal(stripDiscordEmoji('✅ Ready 🎉'), 'Ready');
+    console.log('Global Starry Discord UI sanitization tests passed.');
+})().catch(error => {
+    console.error(error);
+    process.exit(1);
+});
