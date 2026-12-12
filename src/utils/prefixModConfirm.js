@@ -96,7 +96,7 @@ function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild, e
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
     embed.iconFiles = [];
-    return embed;
+    return sanitizeModerationEmbed(embed);
 }
 
 function buildConfirmComponents(caseId, action) {
@@ -156,7 +156,7 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId,
     embed.setTimestamp();
     // Keep the outcome card compact; embed colour signals the verdict.
     embed.iconFiles = [];
-    return embed;
+    return sanitizeModerationEmbed(embed);
 }
 
 // Fully synchronous collector callbacks: every spawned promise carries its
