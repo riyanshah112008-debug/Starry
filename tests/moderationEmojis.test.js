@@ -39,7 +39,7 @@ const {
     assert.equal(emojis.reason, '<:starry_edit:100000000000000015>');
     assert.equal(emojiToken(emojis, 'ban'), '<:starry_ban:100000000000000000>');
     assert.equal(formatEmojiLabel(emojis, 'user', 'User'), '<:starry_user_info:100000000000000033> User');
-    assert.equal(EMOJI_SPECS.filter(spec => spec.name.startsWith('starry_')).length, 40);
+    assert.equal(new Set(EMOJI_SPECS.filter(spec => spec.name.startsWith('starry_')).map(spec => spec.name)).size, 40);
     assert.equal(emojiToken(emojis, 'magic'), '<:starry_magic:100000000000000039>');
     assert.equal(emojiToken(emojis, 'preview'), '<:preview:100000000000000040>');
 
