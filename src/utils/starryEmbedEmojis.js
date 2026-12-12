@@ -162,7 +162,7 @@ function sanitizeComponent(component, emojis, parentKey = 'features') {
 }
 
 function prepareStarryPayload(payload, guild) {
-    if (payload == null || !guild || typeof payload !== 'object') return payload;
+    if (payload == null || typeof payload !== 'object') return payload;
     const output = payload;
     const data = output.data || output;
 
