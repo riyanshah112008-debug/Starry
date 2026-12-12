@@ -167,9 +167,15 @@ function buildCategoryEmbed(catId, customPrefix, emojis = null) {
             );
 
     }
+    const stripUnicodeEmoji = value => typeof value === 'string'
+        ? value.replace(/[\\p{Extended_Pictographic}\\uFE0F\\u200D\\u{1F1E6}-\\u{1F1FF}]/gu, '').replace(/\\s{2,}/g, ' ').trim()
+        : value;
     const iconKeys = { music: 'music', mod: 'mod-action', booster: 'gift', util: 'help', social: 'magic', eco: 'gift', game: 'magic', sys: 'features', home: 'help' };
     const token = emojiToken(emojis, iconKeys[catId] || 'help');
-    if (token && embed.data.title && !embed.data.title.startsWith(token)) embed.setTitle(`${token} ${embed.data.title}`.slice(0, 256));
+    const cleanTitle = stripUnicodeEmoji(embed.data.title || '');
+    if (cleanTitle) embed.setTitle(token ? `${token} ${cleanTitle}`.slice(0, 256) : cleanTitle.slice(0, 256));
+    if (typeof embed.data.description === 'string') embed.setDescription(stripUnicodeEmoji(embed.data.description));
+    if (Array.isArray(embed.data.fields)) embed.setFields(embed.data.fields.map(field => ({ ...field, name: stripUnicodeEmoji(field.name), value: stripUnicodeEmoji(field.value) })));
     return embed;
 }
 
@@ -194,13 +200,13 @@ function createHelpComponents(emojis = null) {
     );
 
     const buttons = [
-        new ButtonBuilder().setCustomId('help_btn_music').setLabel('Music').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('help_btn_mod').setLabel('Mod').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('help_btn_booster').setLabel('Booster').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('help_btn_util').setLabel('Utility').setStyle(ButtonStyle.Secondary)
-    ];
-
-    buttons.push(new ButtonBuilder().setCustomId('help_btn_eco').setLabel('Economy').setStyle(ButtonStyle.Secondary));
+        ['music', 'Music'], ['mod', 'Mod'], ['booster', 'Booster'], ['util', 'Utility'], ['eco', 'Economy']
+    ].map(([key, label]) => {
+        const button = new ButtonBuilder().setCustomId(`help_btn_${key}`).setLabel(label).setStyle(ButtonStyle.Secondary);
+        const icon = toDiscordEmoji(iconKeys[key] || 'help');
+        if (icon) button.setEmoji(icon);
+        return button;
+    });
 
     const buttonsRow = new ActionRowBuilder().addComponents(buttons);
 
