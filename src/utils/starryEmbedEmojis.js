@@ -37,7 +37,7 @@ function inferStarryEmojiKey(embed) {
 async function decorateStarryEmbed(embed, guild, key = null) {
     if (!embed) return embed;
 
-    const data = embed.data || {};
+    const data = embed.data || embed;
     if (typeof data.title === 'string') data.title = stripUnicodeEmoji(data.title).slice(0, 256);
     if (typeof data.description === 'string') data.description = stripUnicodeEmoji(data.description).slice(0, 4096);
     if (Array.isArray(data.fields)) data.fields = data.fields.map(field => ({ ...field, name: stripUnicodeEmoji(field.name).slice(0, 256), value: stripUnicodeEmoji(field.value).slice(0, 1024) }));
@@ -47,12 +47,12 @@ async function decorateStarryEmbed(embed, guild, key = null) {
     if (!guild) return embed;
     const emojis = await ensureModerationEmojis(guild);
     const token = emojiToken(emojis, key);
-    if (token && typeof embed.data.title === 'string' && embed.data.title.trim() && !embed.data.title.startsWith(token)) {
-        const title = `${token} ${embed.data.title}`.slice(0, 256);
+    if (token && typeof data.title === 'string' && data.title.trim() && !data.title.startsWith(token)) {
+        const title = `${token} ${data.title}`.slice(0, 256);
         if (typeof embed.setTitle === 'function') embed.setTitle(title);
         else data.title = title;
-    } else if (token && typeof embed.data.description === 'string' && embed.data.description.trim() && !embed.data.title && !embed.data.description.startsWith(token)) {
-        const description = `${token} ${embed.data.description}`.slice(0, 4096);
+    } else if (token && typeof data.description === 'string' && data.description.trim() && !data.title && !data.description.startsWith(token)) {
+        const description = `${token} ${data.description}`.slice(0, 4096);
         if (typeof embed.setDescription === 'function') embed.setDescription(description);
         else data.description = description;
     }
@@ -70,7 +70,7 @@ async function decorateStarryPayload(payload, guild) {
         const rows = output.components;
         for (const row of rows) {
             for (const component of row?.components || []) {
-                const data = component?.data || {};
+                const data = component?.data || component || {};
                 const label = String(data.label || data.custom_id || data.placeholder || '').toLowerCase();
                 const key = /ban/.test(label) ? 'ban'
                     : /kick/.test(label) ? 'kick'
@@ -87,6 +87,7 @@ async function decorateStarryPayload(payload, guild) {
                     : 'features';
                 const icon = starryButtonEmoji(emojis, key);
                 if (icon && typeof component.setEmoji === 'function') component.setEmoji(icon);
+                else if (icon) data.emoji = icon;
                 else if (data.emoji && !data.emoji.id) delete data.emoji;
                 if (data.label) data.label = stripUnicodeEmoji(data.label);
                 if (data.placeholder) data.placeholder = stripUnicodeEmoji(data.placeholder);
