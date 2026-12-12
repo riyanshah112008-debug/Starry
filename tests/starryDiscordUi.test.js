@@ -72,9 +72,11 @@ const guild = {
         }
     };
     const client = new EventEmitter();
+    const originalChannelSend = channel.send;
     client.channels = { cache: new Map([[channel.id, channel]]) };
     client.guilds = { cache: new Map([[guild.id, guild]]) };
     installStarryDiscordUi(client);
+    assert.notEqual(channel.send, originalChannelSend, 'global installer must wrap cached guild channel sends');
 
     const directEmbed = new EmbedBuilder().setTitle('🎵 Music direct channel message');
     await channel.send({ embeds: [directEmbed] });
