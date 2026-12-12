@@ -75,7 +75,7 @@ function formatStarryLogEmbed({ title, emoji, color, target, moderator, reason, 
     const guildAvatar = guild?.iconURL();
 
     const embed = new EmbedBuilder()
-        .setColor(color || '#ED4245')
+        .setColor(color || '#F59A45')
         .setAuthor({ 
             name: `${emoji ? emoji + ' ' : ''}${title}`, 
             iconURL: safeIcon(targetAvatar)
@@ -84,7 +84,7 @@ function formatStarryLogEmbed({ title, emoji, color, target, moderator, reason, 
     if (target) {
         const targetTag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
         const targetId = target.id || 'N/A';
-        embed.addFields({ name: '👤 Target User', value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
+        embed.addFields({ name: '👤 Target User', value: `<@${targetId}> · \`${targetTag}\` · \`${targetId}\``, inline: false });
     }
 
     const modValue = parseModeratorDisplay(moderator, reason, guild);
@@ -641,8 +641,8 @@ module.exports = (client) => {
 
         const embed = formatStarryLogEmbed({
             title: 'Member Banned',
-            emoji: '🔨',
-            color: '#ED4245',
+            emoji: '',
+            color: '#F59A45',
             target: ban.user,
             moderator: executor,
             reason: ban.reason || 'No reason provided.',

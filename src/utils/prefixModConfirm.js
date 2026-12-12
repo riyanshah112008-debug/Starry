@@ -13,9 +13,9 @@ const { hasIcon, iconAttachment } = require('./embedIcons');
 const CONFIRM_TIMEOUT_MS = 60000;
 
 const CONFIRM_ACTIONS = {
-    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned', icon: 'ban' },
-    unban: { emoji: '🟢', label: 'Member Unban', pastTitle: 'Member Unbanned', icon: 'unban' },
-    kick: { emoji: '👟', label: 'Member Kick', pastTitle: 'Member Kicked', icon: 'kick' }
+    ban: { emoji: '', label: 'Member Ban', pastTitle: 'Member Banned', icon: 'ban' },
+    unban: { emoji: '', label: 'Member Unban', pastTitle: 'Member Unbanned', icon: 'unban' },
+    kick: { emoji: '', label: 'Member Kick', pastTitle: 'Member Kicked', icon: 'kick' }
 };
 
 // Attaches the matching Starry icon as the small embed-author icon beside
@@ -61,21 +61,21 @@ function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild })
 
     const embed = new EmbedBuilder()
         .setAuthor({
-            name: `${spec.emoji} ${spec.label} Confirmation`,
+            name: `${spec.label} Confirmation`,
             iconURL: typeof guild?.iconURL === 'function' ? (guild.iconURL({ dynamic: true }) || undefined) : undefined
         });
 
     if (target) {
         embed.addFields({
             name: '👤 User',
-            value: `<@${target.id}> (\`${targetTag(target)}\`)\n**User ID:** \`${target.id}\``,
+            value: `<@${target.id}> · \`${targetTag(target)}\` · \`${target.id}\``,
             inline: false
         });
     }
     if (moderator) {
         embed.addFields({
             name: '🛡️ Moderator',
-            value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`,
+            value: `<@${moderator.id}> · \`${moderator.tag || moderator.username}\` · \`${moderator.id}\``,
             inline: false
         });
     }
@@ -114,8 +114,8 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId 
     let authorName;
     let color;
     if (verdict === 'yes') {
-        authorName = `${spec.emoji} ${spec.pastTitle}`;
-        color = '#2ECC71';
+        authorName = spec.pastTitle;
+        color = action === 'ban' ? '#F59A45' : '#2ECC71';
     } else if (verdict === 'no') {
         authorName = `❌ ${spec.label} Cancelled`;
         color = '#ED4245';
@@ -128,7 +128,7 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId 
 
     const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
     if (target) {
-        embed.addFields({ name: '👤 User', value: `<@${target.id}> (\`${targetTag(target)}\`)`, inline: false });
+        embed.addFields({ name: '👤 User', value: `<@${target.id}> · \`${targetTag(target)}\` · \`${target.id}\``, inline: false });
     }
     if (moderator) {
         embed.addFields({
