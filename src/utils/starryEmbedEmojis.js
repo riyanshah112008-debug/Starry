@@ -22,7 +22,8 @@ function starryButtonEmoji(emojis, key) {
  * headers, where Discord can expose their numeric IDs as literal text.
  */
 function inferStarryEmojiKey(embed) {
-    const text = `${embed?.data?.title || ''} ${embed?.data?.description || ''}`.toLowerCase();
+    const data = embed?.data || embed || {};
+    const text = `${data.title || ''} ${data.description || ''}`.toLowerCase();
     const rules = [
         [/giveaway|reroll/, 'giveaway'], [/ticket|support/, 'ticket'], [/confession/, 'confession'],
         [/birthday/, 'birthday'], [/starboard/, 'starboard'], [/verif/, 'verify'],
