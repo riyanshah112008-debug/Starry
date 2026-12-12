@@ -159,11 +159,11 @@ async function sanitizeStarryPayload(payload, guild = null) {
     return payload;
 }
 
-function wrapMethod(target, methodName, getGuild) {
+function wrapMethod(target, methodName, getGuild, payloadIndex = 0) {
     if (!target || typeof target[methodName] !== 'function' || target[methodName][PATCHED]) return;
     const original = target[methodName].bind(target);
     const wrapped = async function (...args) {
-        if (args.length) args[0] = await sanitizeStarryPayload(args[0], getGuild());
+        if (args.length > payloadIndex) args[payloadIndex] = await sanitizeStarryPayload(args[payloadIndex], getGuild());
         return original(...args);
     };
     Object.defineProperty(wrapped, PATCHED, { value: true });
@@ -173,10 +173,44 @@ function wrapMethod(target, methodName, getGuild) {
         try { target[methodName] = wrapped; } catch (_) {}
     }
 }
+function patchFetchManager(manager, patchResult) {
+    if (!manager || typeof manager.fetch !== 'function' || manager.fetch[PATCHED]) return;
+    const original = manager.fetch.bind(manager);
+    const wrapped = async function (...args) {
+        const result = await original(...args);
+        patchResult(result);
+        return result;
+    };
+    Object.defineProperty(wrapped, PATCHED, { value: true });
+    try {
+        Object.defineProperty(manager, 'fetch', { configurable: true, writable: true, value: wrapped });
+    } catch (_) {
+        try { manager.fetch = wrapped; } catch (_) {}
+    }
+}
+function patchChannelManager(manager) {
+    patchFetchManager(manager, function (result) {
+        if (result && typeof result.send === 'function') patchChannel(result);
+        else if (result && typeof result.values === 'function') {
+            for (const channel of result.values()) patchChannel(channel);
+        }
+    });
+}
+function patchMessageManager(manager, guild) {
+    wrapMethod(manager, 'edit', function () { return guild; }, 1);
+    patchFetchManager(manager, function (result) {
+        if (result && result.channel) patchMessage(result);
+        else if (result && typeof result.values === 'function') {
+            for (const message of result.values()) patchMessage(message);
+        }
+    });
+}
 function patchChannel(channel) {
     if (!channel) return;
     const guild = channel.guild || channel.parent && channel.parent.guild || null;
     wrapMethod(channel, 'send', function () { return guild; });
+    patchMessageManager(channel.messages, guild);
+    patchChannelManager(channel.threads);
     const threads = channel.threads && channel.threads.cache;
     if (threads && typeof threads.values === 'function') {
         for (const thread of threads.values()) patchChannel(thread);
@@ -199,6 +233,7 @@ function patchInteraction(interaction) {
     }
 }
 function patchGuildChannels(guild) {
+    if (guild && guild.channels) patchChannelManager(guild.channels);
     const channels = guild && guild.channels && guild.channels.cache;
     if (channels && typeof channels.values === 'function') {
         for (const channel of channels.values()) patchChannel(channel);
@@ -207,6 +242,7 @@ function patchGuildChannels(guild) {
 function installStarryDiscordUi(client) {
     if (!client || client.__starryDiscordUiInstalled) return;
     client.__starryDiscordUiInstalled = true;
+    patchChannelManager(client.channels);
     for (const channel of client.channels && client.channels.cache && client.channels.cache.values() || []) patchChannel(channel);
     for (const guild of client.guilds && client.guilds.cache && client.guilds.cache.values() || []) patchGuildChannels(guild);
     if (typeof client.prependListener !== 'function') return;
