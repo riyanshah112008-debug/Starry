@@ -17,6 +17,8 @@ const {
 const os = require('os');
 const config = require('../../config');
 const { requirePremium } = require('../../utils/premiumHelper');
+const { ensureModerationEmojis } = require('../../utils/moderationEmojis');
+const { decorateStarryEmbed } = require('../../utils/starryEmbedEmojis');
 
 // Channel message snipe memory cache
 const snipes = new Map();
@@ -143,6 +145,7 @@ async function generateAndSendImage(ctx, prompt) {
 
     const imgData = await fetchImageAttachment(cleanPrompt, seed, currentModel);
     const { embed, row } = buildImageEmbed(cleanPrompt, seed, imgData.fileName, imgData.url);
+    await decorateStarryEmbed(embed, ctx.guild, 'magic');
 
     const replyOptions = {
         embeds: [embed],
@@ -196,7 +199,8 @@ const commands = [
             const prefix = config.DEFAULT_PREFIX || ',';
             const { buildCategoryEmbed, createHelpComponents } = require('../../utils/helpHelper');
 const components = createHelpComponents();
-            const replyMsg = await ctx.reply({ embeds: [buildCategoryEmbed('home', prefix)], components });
+            const emojiMap = await ensureModerationEmojis(ctx.guild);
+            const replyMsg = await ctx.reply({ embeds: [buildCategoryEmbed('home', prefix, emojiMap)], components });
 
             if (replyMsg && typeof replyMsg.createMessageComponentCollector === 'function') {
                 const collector = replyMsg.createMessageComponentCollector({ });
@@ -208,7 +212,7 @@ const components = createHelpComponents();
                         targetCat = i.customId.replace('help_btn_', '');
                     }
                     await i.update({ 
-                        embeds: [buildCategoryEmbed(targetCat, prefix)], 
+                        embeds: [buildCategoryEmbed(targetCat, prefix, await ensureModerationEmojis(i.guild))], 
                         components: createHelpComponents() 
                     }).catch(() => {});
                 });
@@ -246,6 +250,7 @@ const components = createHelpComponents();
                 )
                 .setFooter({ text: 'Admins & Staff Only • Prefix: ,' })
                 .setTimestamp();
+            await decorateStarryEmbed(embed, ctx.guild, 'security');
             return ctx.reply({ embeds: [embed] });
         }
     },
@@ -314,6 +319,7 @@ const components = createHelpComponents();
                 .setFooter({ text: 'Starry Multi-Bot Architecture' })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'features');
             return ctx.reply({ embeds: [embed] });
         }
     },
@@ -352,6 +358,7 @@ const components = createHelpComponents();
                 .setFooter({ text: 'Starry Server Information • Prefix: ,' })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, guild, 'manage-server');
             return ctx.reply({ embeds: [embed] });
         }
     },
@@ -388,6 +395,7 @@ const components = createHelpComponents();
                 .setFooter({ text: 'Starry User Lookup • Prefix: ,' })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'user-info');
             return ctx.reply({ embeds: [embed] });
         }
     },
@@ -419,6 +427,7 @@ const components = createHelpComponents();
                 new ButtonBuilder().setLabel('Open in Browser').setStyle(ButtonStyle.Link).setURL(avatarUrl)
             );
 
+            await decorateStarryEmbed(embed, ctx.guild, 'media');
             return ctx.reply({ embeds: [embed], components: [row] });
         }
     },
@@ -447,6 +456,7 @@ const components = createHelpComponents();
                 .setFooter({ text: 'Starry Utility • Prefix: ,' })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'media');
             return ctx.reply({ embeds: [embed] });
         }
     },
@@ -723,8 +733,9 @@ const components = createHelpComponents();
                 .setFooter({ text: `Announced by ${ctx.user.tag}`, iconURL: ctx.user.displayAvatarURL({ dynamic: true }) })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'announcement');
             await ctx.channel.send({ embeds: [embed] });
-            if (ctx.isSlash) ctx.reply({ content: '✅ Announcement sent!', ephemeral: true });
+            if (ctx.isSlash) ctx.reply({ content: 'Announcement sent!', ephemeral: true });
         }
     },
 
@@ -1021,6 +1032,7 @@ const components = createHelpComponents();
                 new ButtonBuilder().setLabel('➕ Add Starry').setStyle(ButtonStyle.Link).setURL(`https://discord.com/oauth2/authorize?client_id=${ctx.client.user.id}&permissions=0&scope=bot%20applications.commands`)
             );
 
+            await decorateStarryEmbed(embed, ctx.guild, 'link');
             return ctx.reply({ embeds: [embed], components: [row] });
         }
     },
@@ -1072,6 +1084,7 @@ const components = createHelpComponents();
                 .setFooter({ text: `Use ,premium perks to view the available plans` })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'premium');
             const row = new ActionRowBuilder().addComponents(
                 new ButtonBuilder()
                     .setCustomId('premium_view_perks_btn')
@@ -1290,6 +1303,7 @@ const components = createHelpComponents();
                     .setDescription('The Nitro sniffer is active and watching! Whenever someone drops a `discord.gift` link in any channel, the bot will automatically detect who claimed it and measure the exact speed.')
                     .setFooter({ text: 'Active Real-Time Monitoring • Prefix: ,' })
                     .setTimestamp();
+                await decorateStarryEmbed(emptyEmbed, ctx.guild, 'gift');
                 return ctx.reply({ embeds: [emptyEmbed] });
             }
 
@@ -1310,6 +1324,7 @@ const components = createHelpComponents();
                 .setFooter({ text: 'Supreme Nitro Claim & Sniffing Tracker Engine' })
                 .setTimestamp();
 
+            await decorateStarryEmbed(embed, ctx.guild, 'gift');
             return ctx.reply({ embeds: [embed] });
         }
     },

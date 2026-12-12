@@ -1,4 +1,5 @@
 const { registerInteractionHandler } = require('../utils/interactionHandler');
+const { decorateStarryEmbed } = require('../utils/starryEmbedEmojis');
 const { 
     EmbedBuilder, 
     ActionRowBuilder, 
@@ -147,6 +148,7 @@ async function setupTicketPanel({ guild, channel, client, supportRole = null, ca
         new ButtonBuilder().setCustomId('sys_apply_staff').setLabel('Apply for Staff').setStyle(ButtonStyle.Success).setEmoji('📝')
     );
 
+    await decorateStarryEmbed(embed, guild, 'ticket');
     const panelMsg = await channel.send({ embeds: [embed], components: [buttons] });
     return { success: true, message: panelMsg, settings };
 }
@@ -247,6 +249,7 @@ async function createTicketChannel({ guild, user, client, reason = 'General Supp
     );
 
     const pingContent = `<@${user.id}> ${supportRole ? `<@&${supportRole.id}>` : ''}`;
+    await decorateStarryEmbed(ticketEmbed, guild, 'ticket');
     await ticketChannel.send({ content: pingContent, embeds: [ticketEmbed], components: [actionRow] });
 
     return ticketChannel;
@@ -291,6 +294,7 @@ async function closeTicketChannel({ channel, closedBy, client, reason = 'No reas
         new ButtonBuilder().setCustomId('sys_delete_ticket').setLabel('Delete Ticket').setStyle(ButtonStyle.Danger).setEmoji('🗑️')
     );
 
+    await decorateStarryEmbed(closedEmbed, guild, 'ticket');
     await channel.send({ embeds: [closedEmbed], components: [managementRow] });
     return { success: true, channel };
 }
@@ -321,6 +325,7 @@ async function claimTicketChannel({ channel, staffMember }) {
         new ButtonBuilder().setCustomId('sys_close_ticket').setLabel('Close Ticket').setStyle(ButtonStyle.Danger).setEmoji('🔒')
     );
 
+    await decorateStarryEmbed(claimedEmbed, channel.guild, 'ticket');
     await channel.send({ embeds: [claimedEmbed], components: [updatedRow] }).catch(() => {});
     return { success: true };
 }
@@ -338,6 +343,7 @@ async function addMemberToTicket({ channel, member }) {
     const embed = new EmbedBuilder()
         .setColor('#2ecc71')
         .setDescription(`✅ <@${member.id}> has been added to this ticket.`);
+    await decorateStarryEmbed(embed, channel.guild, 'ticket');
     await channel.send({ embeds: [embed] }).catch(() => {});
     return { success: true };
 }
@@ -404,6 +410,7 @@ async function generateTranscript({ channel, guild, user }) {
             if (settings?.tickets?.transcriptsChannel) {
                 const logChannel = guild.channels.cache.get(settings.tickets.transcriptsChannel) || await guild.channels.fetch(settings.tickets.transcriptsChannel).catch(() => null);
                 if (logChannel) {
+                    await decorateStarryEmbed(transcriptEmbed, guild, 'ticket');
                     await logChannel.send({ embeds: [transcriptEmbed], files: [attachment] }).catch(() => {});
                 }
             }

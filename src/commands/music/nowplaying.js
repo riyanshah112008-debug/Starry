@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
 const config = require("../../config");
 const { formatTime, buildNowPlayingComponents } = require("../../utils/musicManager");
+const { decorateStarryEmbed } = require('../../utils/starryEmbedEmojis');
 const { StarryAudioEngine } = require("../../utils/nativeAudioEngine");
 
 module.exports = {
@@ -49,6 +50,7 @@ module.exports = {
         })
         .setTimestamp();
 
+      await decorateStarryEmbed(embed, context.guild, 'music');
       const components = buildNowPlayingComponents(isAutoplay, kPlayer.paused, kPlayer.loop || "none");
       return context.reply({ embeds: [embed], components });
     }

@@ -4,6 +4,7 @@ const {
 } = require('discord.js');
 const crypto = require('crypto');
 const { getPublicUrl } = require('../utils/tunnelManager');
+const { decorateStarryEmbed } = require('../utils/starryEmbedEmojis');
 
 async function getConfig(guildId) {
   try {
@@ -44,7 +45,10 @@ async function grantVerified(member, role, client, method) {
   }
   const logId = cfg.logChannelId;
   const log = logId ? member.guild.channels.cache.get(logId) : null;
-  if (log?.isTextBased()) log.send({ embeds: [new EmbedBuilder().setColor(0x22c55e).setTitle('Member verified').setDescription(`<@${member.id}> completed verification using **${method}**.`).setTimestamp()] }).catch(() => {});
+  if (log?.isTextBased()) {
+    const embed = new EmbedBuilder().setColor(0x22c55e).setTitle('Member verified').setDescription(`<@${member.id}> completed verification using **${method}**.`).setTimestamp();
+    decorateStarryEmbed(embed, member.guild, 'verify').then(() => log.send({ embeds: [embed] })).catch(() => {});
+  }
 }
 
 module.exports = client => {

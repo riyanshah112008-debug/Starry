@@ -15,7 +15,7 @@ const {
 const BOT_OWNERS = ['1465049039153135639', '1257676837249617971'];
 
 const { hasIcon, iconAttachment } = require('../../utils/embedIcons');
-const { ensureModerationEmojis, emojiToken, formatEmojiLabel } = require('../../utils/moderationEmojis');
+const { ensureModerationEmojis, formatEmojiLabel } = require('../../utils/moderationEmojis');
 
 const safeIcon = (url) => (url ? String(url) : undefined);
 
@@ -105,14 +105,14 @@ function buildStarryLogEmbed({ title, color, target, moderator, reason, duration
     const embed = new EmbedBuilder()
         .setColor(color || '#ED4245')
         .setAuthor({ 
-            name: `${emojiToken(emojis, LOG_ICONS[title])}${emojiToken(emojis, LOG_ICONS[title]) ? ' ' : ''}${title}`, 
+            name: title, 
             iconURL: safeIcon(targetAvatar)
         });
 
     if (target) {
         const targetTag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
         const targetId = target.id || 'N/A';
-        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'Target User'), value: `<@${targetId}> (\`${targetTag}\`)\n**User ID:** \`${targetId}\``, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'Target User'), value: `<@${targetId}> (\`${targetTag}\`) • **ID:** \`${targetId}\``, inline: false });
     }
 
     const modValue = parseModeratorDisplay(moderator, reason, guild);
@@ -142,7 +142,7 @@ function buildStarryLogEmbed({ title, color, target, moderator, reason, duration
     }
 
     embed.setFooter({ 
-        text: `User ID: ${target?.id || 'N/A'} • Starry Security Engine`, 
+        text: 'Starry Security Engine', 
         iconURL: safeIcon(guildAvatar) 
     });
     embed.setTimestamp();
@@ -190,11 +190,11 @@ function buildWickConfirmEmbed({ action, target, moderator, reason, duration, ca
 
     const embed = new EmbedBuilder()
         .setColor('#F28C28')
-        .setAuthor({ name: `${emojiToken(emojis, action)}${emojiToken(emojis, action) ? ' ' : ''}${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
+        .setAuthor({ name: `${spec.label} Confirmation`, iconURL: safeIcon(guild?.iconURL()) });
 
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${tag}\`)\n**User ID:** \`${target.id}\``, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${tag}\`) • **ID:** \`${target.id}\``, inline: false });
     }
     if (moderator) {
         embed.addFields({ name: formatEmojiLabel(emojis, 'moderator', 'Moderator'), value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });
@@ -250,11 +250,10 @@ function buildWickOutcomeEmbed({ action, verdict, target, moderator, reason, dur
         throw new Error(`Unknown confirmation verdict: ${verdict}`);
     }
 
-    const actionEmoji = emojiToken(emojis, action);
-    const embed = new EmbedBuilder().setColor(color).setAuthor({ name: `${actionEmoji}${actionEmoji ? ' ' : ''}${authorName}` });
+    const embed = new EmbedBuilder().setColor(color).setAuthor({ name: authorName });
     if (target) {
         const tag = target.tag || (target.user ? target.user.tag : target.username || 'Unknown User');
-        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${tag}\`)`, inline: false });
+        embed.addFields({ name: formatEmojiLabel(emojis, 'user', 'User'), value: `<@${target.id}> (\`${tag}\`) • **ID:** \`${target.id}\``, inline: false });
     }
     if (moderator) {
         embed.addFields({ name: formatEmojiLabel(emojis, 'moderator', 'Moderator'), value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`, inline: false });

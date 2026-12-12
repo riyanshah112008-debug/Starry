@@ -1,5 +1,6 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
 const config = require('../config');
+const { emojiToken } = require('./moderationEmojis');
 
 const BASE_HELP_CATEGORIES = [
     { id: 'music', label: 'Music & Hi-Fi Audio (37)', desc: 'Playback, Autoplay, Spotify, DSP filters, 24/7 & controller', emoji: '🎵' },
@@ -14,7 +15,7 @@ const BASE_HELP_CATEGORIES = [
 
 function getHelpCategories() { return BASE_HELP_CATEGORIES; }
 
-function buildCategoryEmbed(catId, customPrefix) {
+function buildCategoryEmbed(catId, customPrefix, emojis = null) {
     const prefix = customPrefix || config.DEFAULT_PREFIX || ',';
     const embed = new EmbedBuilder()
         .setColor(config.EMBED_COLORS.PRIMARY)
@@ -166,6 +167,9 @@ function buildCategoryEmbed(catId, customPrefix) {
             );
 
     }
+    const iconKeys = { music: 'music', mod: 'mod-action', booster: 'gift', util: 'help', social: 'magic', eco: 'gift', game: 'magic', sys: 'features', home: 'help' };
+    const token = emojiToken(emojis, iconKeys[catId] || 'help');
+    if (token && embed.data.title && !embed.data.title.startsWith(token)) embed.setTitle(`${token} ${embed.data.title}`.slice(0, 256));
     return embed;
 }
 

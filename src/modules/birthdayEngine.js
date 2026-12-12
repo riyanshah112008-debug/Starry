@@ -1,4 +1,5 @@
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { decorateStarryEmbed } = require('../utils/starryEmbedEmojis');
 const Birthday = require('../models/Birthday');
 const ServerSettings = require('../models/ServerSettings');
 
@@ -118,7 +119,8 @@ async function announceBirthdays(client) {
                 const raw = settings.message || '🎂 Happy birthday {user}! We hope your day is full of joy, laughter and lovely surprises. 💖';
                 const content = raw.replace(/\{user\}/gi, member.toString()).replace(/\{username\}/gi, member.displayName || member.user.username).replace(/\{server\}/gi, guild.name);
                 const rolePing = settings.mentionRoleId ? '<@&' + settings.mentionRoleId + '> ' : '';
-                const embed = new EmbedBuilder().setColor(settings.roleColor || '#F472B6').setTitle('🎂 A little birthday magic!').setDescription(content).setFooter({ text: 'Made with love by Starry ✨' }).setTimestamp();
+                const embed = new EmbedBuilder().setColor(settings.roleColor || '#F472B6').setTitle('A little birthday magic!').setDescription(content).setFooter({ text: 'Made with love by Starry' }).setTimestamp();
+                await decorateStarryEmbed(embed, guild, 'birthday');
                 try {
                     await channel.send({
                         content: rolePing + member.toString(),

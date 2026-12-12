@@ -12,6 +12,7 @@ const {
     StringSelectMenuBuilder,
     MessageFlags
 } = require('discord.js');
+const { decorateStarryEmbed } = require('../../utils/starryEmbedEmojis');
 const spotifyManager = require('../../modules/spotifyManager');
 const { getPublicUrl } = require('../../utils/tunnelManager');
 const { getSpotifyRedirectUri } = require('../../utils/spotifyOAuth');
@@ -89,6 +90,7 @@ module.exports = {
                 )
                 .setFooter({ text: 'Starry Hi-Fi Audio Engine • Spotify API Certified' });
 
+            await decorateStarryEmbed(helpEmbed, ctx.guild, 'music');
             return ctx.reply({ embeds: [helpEmbed] });
         }
 
@@ -118,6 +120,7 @@ module.exports = {
                     )
                     .setFooter({ text: 'Starry Spotify Library' });
 
+                await decorateStarryEmbed(embed, ctx.guild, 'music');
                 return ctx.reply({ embeds: [embed] });
             } catch (err) {
                 return ctx.reply(`❌ Could not save Spotify playlist: \`${err.message}\``);
@@ -139,6 +142,7 @@ module.exports = {
                         `• Save any playlist with: \`,spotify save <playlist_url> [custom_name]\`\n` +
                         `• Or connect your full Spotify account with: \`,spotify connect\``
                     );
+                await decorateStarryEmbed(emptyEmbed, ctx.guild, 'music');
                 return ctx.reply({ embeds: [emptyEmbed] });
             }
 
@@ -193,6 +197,7 @@ module.exports = {
                 components.push(new ActionRowBuilder().addComponents(menu));
             }
 
+            await decorateStarryEmbed(embed, ctx.guild, 'music');
             return ctx.reply({ embeds: [embed], components });
         }
 
@@ -306,6 +311,7 @@ module.exports = {
                 )
                 .setFooter({ text: 'Starry Security • Official Spotify OAuth2' });
 
+            await decorateStarryEmbed(embed, ctx.guild, 'music');
             return ctx.reply({ embeds: [embed], components: [row], flags: [EPHEMERAL_FLAG] });
         }
 
@@ -345,6 +351,7 @@ module.exports = {
                 .addOptions(options);
 
             const row = new ActionRowBuilder().addComponents(menu);
+            await decorateStarryEmbed(embed, ctx.guild, 'music');
             return ctx.reply({ embeds: [embed], components: [row] });
         }
 

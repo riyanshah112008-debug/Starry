@@ -1,4 +1,5 @@
 const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } = require('discord.js');
+const { decorateStarryEmbed } = require('../../utils/starryEmbedEmojis');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -57,7 +58,8 @@ module.exports = {
             new ButtonBuilder().setCustomId('dj_refresh_panel').setLabel('Refresh Status').setEmoji('🔄').setStyle(ButtonStyle.Success)
         );
 
-        await interaction.reply({ content: '✅ Ultimate DJ Panel deployed successfully!', ephemeral: true });
+        await decorateStarryEmbed(embed, guild, 'dj');
+        await interaction.reply({ content: 'Ultimate DJ Panel deployed successfully!', ephemeral: true });
         return channel.send({ embeds: [embed], components: [row1, row2, row3] });
     }
 };

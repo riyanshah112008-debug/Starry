@@ -2,6 +2,7 @@ const {
   SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder,
   ButtonStyle, PermissionFlagsBits, ChannelType, MessageFlags
 } = require('discord.js');
+const { decorateStarryEmbed } = require('../../utils/starryEmbedEmojis');
 const EPHEMERAL_FLAG = MessageFlags.Ephemeral || 6;
 
 module.exports = {
@@ -46,6 +47,7 @@ module.exports = {
       const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId('starry_verify_open').setLabel('Start verification').setEmoji('🛡️').setStyle(ButtonStyle.Primary)
       );
+      await decorateStarryEmbed(embed, interaction.guild, 'verify');
       const message = await channel.send({ embeds: [embed], components: [row] });
       return interaction.editReply({ content: '✅ Multi-method verification is enabled and the panel is live in ' + channel + '. Minimum account age: ' + minAge + ' day(s). Configure methods, rules and logging in the dashboard’s Verification module.' });
     } catch (error) {

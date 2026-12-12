@@ -6,6 +6,7 @@
 const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
 const musicController = require('../../modules/musicController');
 const config = require('../../config');
+const { decorateStarryEmbed } = require('../../utils/starryEmbedEmojis');
 
 const EPHEMERAL_FLAG = (MessageFlags && MessageFlags.Ephemeral) ? MessageFlags.Ephemeral : 64;
 
@@ -62,6 +63,7 @@ module.exports = {
                 )
                 .setFooter({ text: 'Starry Controller System' });
 
+            await decorateStarryEmbed(embed, guild, 'music');
             const replyFunc = interaction.editReply || interaction.reply;
             return replyFunc.call(interaction, { embeds: [embed], flags: [EPHEMERAL_FLAG] });
         } catch (err) {

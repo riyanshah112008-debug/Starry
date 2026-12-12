@@ -41,11 +41,23 @@ test('confirmation embed mirrors the Wick layout', () => {
     assert.ok(names.includes('Reason'));
     const userField = embed.fields.find(f => f.name === 'User');
     assert.ok(userField.value.includes('<@123456789012345678>'));
-    assert.ok(userField.value.includes('**User ID:** `123456789012345678`'));
+    assert.ok(userField.value.includes('• **ID:** `123456789012345678`'));
     const reasonField = embed.fields.find(f => f.name === 'Reason');
     assert.equal(reasonField.value, '>>> NSFW user');
     assert.equal(embed.footer.text, 'Starry Moderation Engine • Case #54321');
 });
+
+test('moderation headers never expose custom emoji IDs and target IDs sit beside usernames', () => {
+    const emojis = { ban: '<:starry_ban:123456789012345678>', user: '<:starry_user_info:123456789012345679>' };
+    const confirm = mod.buildWickConfirmEmbed({ action: 'ban', target: TARGET, caseId: 1, emojis }).toJSON();
+    assert.equal(confirm.author.name, 'Member Ban Confirmation');
+    assert.ok(!confirm.author.name.includes('<:'));
+    const userField = confirm.fields.find(field => field.name.includes('User'));
+    assert.ok(userField.value.includes('**ID:** `123456789012345678`'));
+    const outcome = mod.buildWickOutcomeEmbed({ action: 'ban', verdict: 'save', target: TARGET, caseId: 1, emojis }).toJSON();
+    assert.equal(outcome.author.name, 'Member Banned');
+    assert.ok(outcome.fields.find(field => field.name.includes('User')).value.includes('**ID:** `123456789012345678`'));
+  });
 
 test('confirmation embed shows duration only when provided', () => {
     const without = mod.buildWickConfirmEmbed({ action: 'ban', target: TARGET, caseId: 1 }).toJSON();

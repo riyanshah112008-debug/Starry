@@ -6,6 +6,7 @@
 const { Events, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { StarboardConfig, StarboardMessage } = require('../models/StarboardConfig');
 const config = require('../config');
+const { decorateStarryEmbed } = require('../utils/starryEmbedEmojis');
 
 function initStarboard(client) {
     client.on(Events.MessageReactionAdd, async (reaction, user) => {
@@ -73,6 +74,7 @@ function initStarboard(client) {
                 } catch (e) {}
             } else {
                 // Post fresh showcase
+                await decorateStarryEmbed(embed, message.guild, 'starboard');
                 const sentMsg = await targetChannel.send({
                     content: contentText,
                     embeds: [embed],
