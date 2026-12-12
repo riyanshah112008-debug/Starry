@@ -29,7 +29,7 @@ test('Spotify token encryption uses domain-separated keys', () => {
 test('Spotify token decryption rejects tampering and invalid encodings', () => {
     const encrypted = encryptSpotifyToken('refresh-token', env);
     const parts = encrypted.split(':');
-    parts[3] = '00' + parts[3].slice(2);
+    parts[3] = (parts[3].startsWith('00') ? '01' : '00') + parts[3].slice(2);
     assert.throws(() => decryptSpotifyToken(parts.join(':'), env));
     assert.throws(() => decryptSpotifyToken('not-a-valid-token', env));
 });
