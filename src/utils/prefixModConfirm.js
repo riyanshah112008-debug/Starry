@@ -13,24 +13,21 @@ const { hasIcon, iconAttachment } = require('./embedIcons');
 const CONFIRM_TIMEOUT_MS = 60000;
 
 const CONFIRM_ACTIONS = {
-    ban: { emoji: '🔨', label: 'Member Ban', pastTitle: 'Member Banned', icon: 'ban' },
-    unban: { emoji: '🟢', label: 'Member Unban', pastTitle: 'Member Unbanned', icon: 'unban' },
-    kick: { emoji: '👟', label: 'Member Kick', pastTitle: 'Member Kicked', icon: 'kick' }
+    ban: { label: 'Member Ban', pastTitle: 'Member Banned', icon: 'ban' },
+    unban: { label: 'Member Unban', pastTitle: 'Member Unbanned', icon: 'unban' },
+    kick: { label: 'Member Kick', pastTitle: 'Member Kicked', icon: 'kick' }
 };
 
-// Attaches the matching Starry icon as the small embed-author icon beside
-// the title and exposes the
-// attachment on `embed.iconFiles` so send sites can pass
-// `files: embed.iconFiles` (always safe: empty array when no icon applies).
+// Places the matching Starry icon in the embed thumbnail slot. The
+// attachment is referenced by the embed so Discord renders it in-card.
 function applyEmbedIcon(embed, iconName) {
     try {
         if (iconName && hasIcon(iconName)) {
             const attachment = iconAttachment(iconName);
-            // Small author icon beside the title (Discord supports
-            // attachment:// for author icon_url), not a large thumbnail.
+            // Reference the attachment as an embed thumbnail, not a standalone image.
             const author = embed.data.author;
             if (author && author.name) {
-                embed.setAuthor({ name: author.name, url: author.url, iconURL: `attachment://${attachment.name}` });
+                embed.setThumbnail(`attachment://${attachment.name}`);
                 embed.iconFiles = [attachment];
             }
             return embed;
@@ -61,26 +58,26 @@ function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild })
 
     const embed = new EmbedBuilder()
         .setAuthor({
-            name: `${spec.emoji} ${spec.label} Confirmation`,
+            name: `${spec.label} Confirmation`,
             iconURL: typeof guild?.iconURL === 'function' ? (guild.iconURL({ dynamic: true }) || undefined) : undefined
         });
 
     if (target) {
         embed.addFields({
-            name: '👤 User',
+            name: 'User',
             value: `<@${target.id}> (\`${targetTag(target)}\`)\n**User ID:** \`${target.id}\``,
             inline: false
         });
     }
     if (moderator) {
         embed.addFields({
-            name: '🛡️ Moderator',
+            name: 'Moderator',
             value: `<@${moderator.id}> (\`${moderator.tag || moderator.username}\`)`,
             inline: false
         });
     }
     if (reason) {
-        embed.addFields({ name: '📝 Reason', value: `>>> ${reason}`, inline: false });
+        embed.addFields({ name: 'Reason', value: `>>> ${reason}`, inline: false });
     }
 
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
@@ -114,13 +111,13 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId 
     let authorName;
     let color;
     if (verdict === 'yes') {
-        authorName = `${spec.emoji} ${spec.pastTitle}`;
+        authorName = spec.pastTitle;
         color = '#2ECC71';
     } else if (verdict === 'no') {
-        authorName = `❌ ${spec.label} Cancelled`;
+        authorName = `${spec.label} Cancelled`;
         color = '#ED4245';
     } else if (verdict === 'expired') {
-        authorName = '⌛ Confirmation Expired — no action taken';
+        authorName = 'Confirmation Expired — no action taken';
         color = '#747F8D';
     } else {
         throw new Error(`Unknown confirmation verdict: ${verdict}`);
@@ -142,9 +139,8 @@ function buildOutcomeEmbed({ action, verdict, target, moderator, reason, caseId 
     }
     embed.setFooter({ text: `Starry Moderation Engine • Case #${caseId || 'N/A'}` });
     embed.setTimestamp();
-    // Green (passed) keeps the action icon; cancelled/expired embeds carry no
-    // icon so the red/grey side colour alone signals the outcome.
-    return applyEmbedIcon(embed, verdict === 'yes' ? spec.icon : null);
+    // Keep the action icon for every outcome; embed colour signals the verdict.
+    return applyEmbedIcon(embed, spec.icon);
 }
 
 // Fully synchronous collector callbacks: every spawned promise carries its
