@@ -9,7 +9,7 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
 const { hasIcon, iconAttachment } = require('./embedIcons');
-const { emojiToken, formatEmojiLabel } = require('./moderationEmojis');
+const { formatEmojiLabel } = require('./moderationEmojis');
 
 const CONFIRM_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -67,7 +67,7 @@ function buildConfirmEmbed({ action, target, moderator, reason, caseId, guild, e
     if (target) {
         embed.addFields({
             name: formatEmojiLabel(emojis, 'user', 'User'),
-            value: `<@${target.id}> (\`${targetTag(target)}\`)\n**User ID:** \`${target.id}\``,
+            value: `<@${target.id}> (\`${targetTag(target)}\`) • **ID:** \`${target.id}\``,
             inline: false
         });
     }
