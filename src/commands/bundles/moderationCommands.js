@@ -64,9 +64,9 @@ function checkHierarchy(executorMember, targetMember, guild) {
 function parseTargetUserId(value) {
     if (typeof value !== 'string') return null;
     const input = value.trim();
-    const mention = /^<@!?(\\d{17,20})>$/.exec(input);
+    const mention = /^<@!?(\d{17,20})>$/.exec(input);
     if (mention) return mention[1];
-    return /^\\d{17,20}$/.test(input) ? input : null;
+    return /^\d{17,20}$/.test(input) ? input : null;
 }
 
 async function resolveTarget(ctx, argIndex = 0) {
