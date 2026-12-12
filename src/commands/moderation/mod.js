@@ -16,6 +16,17 @@ const BOT_OWNERS = ['1465049039153135639', '1257676837249617971'];
 
 const { hasIcon, iconAttachment } = require('../../utils/embedIcons');
 const { ensureModerationEmojis, formatEmojiLabel } = require('../../utils/moderationEmojis');
+const { stripUnicodeEmoji } = require('../../utils/starryEmbedEmojis');
+
+function sanitizeModerationEmbed(embed) {
+    const data = embed.data;
+    if (data.author?.name) data.author.name = stripUnicodeEmoji(data.author.name);
+    if (data.footer?.text) data.footer.text = stripUnicodeEmoji(data.footer.text);
+    if (Array.isArray(data.fields)) data.fields = data.fields.map(field => ({ ...field, name: stripUnicodeEmoji(field.name), value: stripUnicodeEmoji(field.value) }));
+    if (data.title) data.title = stripUnicodeEmoji(data.title);
+    if (data.description) data.description = stripUnicodeEmoji(data.description);
+    return embed;
+}
 
 const safeIcon = (url) => (url ? String(url) : undefined);
 
