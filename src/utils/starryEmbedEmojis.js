@@ -5,7 +5,7 @@ const { ensureModerationEmojis, emojiToken } = require('./moderationEmojis');
 function stripUnicodeEmoji(value) {
     if (typeof value !== 'string') return value;
     return value
-        .replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u{1F1E6}-\u{1F1FF}]/gu, '')
+        .replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D\u20E3\u{1F1E6}-\u{1F1FF}]/gu, '')
         .replace(/[ \t]{2,}/g, ' ')
         .replace(/^[ \t]+|[ \t]+$/gm, '');
 }
